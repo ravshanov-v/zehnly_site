@@ -115,7 +115,12 @@ export default function BoshSahifa() {
   const { t } = useLanguage()
   const session = useSession()
   const { records, stats } = useQuizHistory()
-  const weeklyActivity = buildWeeklyActivity(records, t('home.weekdays'))
+  const weekdayLabels = t('home.weekdays')
+  const weeklyActivity = buildWeeklyActivity(
+    Array.isArray(records) ? records : [],
+    Array.isArray(weekdayLabels) ? weekdayLabels : []
+  )
+  const centerTags = t('home.features.centers.tags')
   const weeklyAnswered = weeklyActivity.reduce((sum, day) => sum + day.count, 0)
   const hasWeeklyActivity = weeklyAnswered > 0
   const displayName = session?.name || session?.email?.split('@')[0] || t('home.features.profile.guestName')
@@ -404,7 +409,7 @@ export default function BoshSahifa() {
                     {t('home.features.centers.searchPlaceholder')}
                   </div>
                   <div className="mt-3 flex flex-wrap gap-1.5">
-                    {t('home.features.centers.tags').map((tag) => (
+                    {(Array.isArray(centerTags) ? centerTags : []).map((tag) => (
                       <span
                         key={tag}
                         className="rounded-md border border-hairline px-2 py-1 font-mono text-[8px] uppercase tracking-[0.1em] text-muted"

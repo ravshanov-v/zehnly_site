@@ -9,7 +9,9 @@ try {
   initAuth()
   initProfileStore()
 } catch (error) {
-  console.error('Kredorium auth initialization failed:', error)
+  if (import.meta.env.DEV) {
+    console.warn('Kredorium auth initialization failed:', error)
+  }
 }
 
 createRoot(document.getElementById('root')).render(

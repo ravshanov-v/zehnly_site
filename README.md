@@ -43,12 +43,12 @@ Supabase env qiymatlari bo'lmasa, ilova avtomatik lokal rejimda (localStorage) i
 
 ## AI yordamchi
 
-`/api/chat` Vercel serverless funksiyasi `GEMINI_API_KEY` environment variable'ini talab qiladi.
+`/api/chat` Vercel serverless funksiyasi `GEMINI_API_KEY` environment variable'ini talab qiladi. Model topilmasa, funksiya Gemini `ListModels` orqali mavjud `generateContent` modellarini avtomatik aniqlaydi. Ixtiyoriy ravishda `GEMINI_MODELS` (vergul bilan ajratilgan ro'yxat) yoki `GEMINI_MODEL` orqali modelni majburan tanlash mumkin.
 
 ## SEO va deploy
 
 - `public/robots.txt`, `public/sitemap.xml` va `public/og-image.png` production uchun tayyor.
-- `vercel.json` SPA route'larni `index.html`ga yo'naltiradi; `/api/*` funksiyalari avtomatik ustuvor ishlaydi.
+- `vercel.json` SPA route'larni `index.html`ga yo'naltiradi, `/api/*` esa rewrite'dan mustasno bo'lib serverless funksiyaga boradi.
 - Sahifa sarlavhalari va meta tavsiflari `src/App.jsx` ichidagi `RouteMeta` orqali boshqariladi.
 
 ## Tuzilma

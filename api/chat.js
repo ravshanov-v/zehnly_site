@@ -1,5 +1,18 @@
-const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.0-flash-lite']
+const DEFAULT_GEMINI_MODELS = [
+  'gemini-2.5-flash',
+  'gemini-2.0-flash',
+  'gemini-2.0-flash-lite',
+  'gemini-1.5-flash',
+  'gemini-1.5-flash-8b',
+]
+
+const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta'
 const REQUEST_TIMEOUT_MS = 45000
+const MODEL_REQUEST_TIMEOUT_MS = 18000
+const MODEL_LIST_TIMEOUT_MS = 8000
+const MAX_MODEL_ATTEMPTS = 8
+const MODEL_CACHE_TTL_MS = 10 * 60 * 1000
+
 const MAX_MESSAGES = 16
 const MAX_REQUEST_MESSAGES = 64
 const MAX_MESSAGE_LENGTH = 4000
@@ -8,8 +21,14 @@ const MAX_BODY_LENGTH = 100_000
 const RATE_LIMIT_WINDOW_MS = 60_000
 const RATE_LIMIT_MAX_REQUESTS = 12
 
-const rateLimitStore = globalThis.__kredoriumChatRateLimits ?? new Map()
-globalThis.__kredoriumChatRateLimits = rateLimitStore
+const MODEL_CACHE_KEY = '__kredoriumGeminiModelCache'
+const RATE_LIMIT_KEY = '__kredoriumChatRateLimits'
+
+const modelCache = globalThis[MODEL_CACHE_KEY] ?? { models: [], expiresAt: 0 }
+globalThis[MODEL_CACHE_KEY] = modelCache
+
+const rateLimitStore = globalThis[RATE_LIMIT_KEY] ?? new Map()
+globalThis[RATE_LIMIT_KEY] = rateLimitStore
 
 const SYSTEM_PROMPT = [
   'Siz Kredorium AI — o‘zbek tilida ishlaydigan o‘quv yordamchisiz.',
@@ -27,6 +46,23 @@ function sendJson(res, statusCode, payload) {
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('Referrer-Policy', 'no-referrer')
   res.end(JSON.stringify(payload))
+}
+
+function logSafe(level, message, meta = {}) {
+  let suffix = ''
+
+  try {
+    const entries = Object.entries(meta).filter(([, value]) => value !== undefined && value !== '')
+    if (entries.length > 0) suffix = ` ${JSON.stringify(Object.fromEntries(entries))}`
+  } catch {
+    suffix = ''
+  }
+
+  const line = `[api/chat] ${message}${suffix}`
+
+  if (level === 'error') console.error(line)
+  else if (level === 'warn') console.warn(line)
+  else console.info(line)
 }
 
 function clientKey(req) {
@@ -196,31 +232,341 @@ function redactSecret(value, secret) {
   return text.split(secret).join('[hidden]')
 }
 
-async function readUpstreamError(response, apiKey) {
+function truncate(value, limit = 240) {
+  const text = String(value ?? '').replace(/\s+/g, ' ').trim()
+  return text.length > limit ? `${text.slice(0, limit)}…` : text
+}
+
+function readApiKey() {
+  const candidates = [
+    process.env.GEMINI_API_KEY,
+    process.env.GOOGLE_GENERATIVE_AI_API_KEY,
+    process.env.GOOGLE_API_KEY,
+  ]
+
+  for (const raw of candidates) {
+    const value = String(raw ?? '')
+      .trim()
+      .replace(/^['"]|['"]$/g, '')
+      .trim()
+
+    if (!value) continue
+    if (/^(your|replace|change|paste|insert)[-_\s]/i.test(value)) continue
+    if (/^(gemini_api_key|api_key|undefined|null)$/i.test(value)) continue
+
+    return value
+  }
+
+  return ''
+}
+
+function normalizeModelName(value) {
+  const name = String(value ?? '')
+    .trim()
+    .replace(/^models\//i, '')
+    .replace(/^['"]|['"]$/g, '')
+    .trim()
+
+  if (!name) return ''
+  if (!/^[a-z0-9][a-z0-9._-]*$/i.test(name)) return ''
+  if (/^(embedding|aqa|imagen|veo|tts|audio|live)/i.test(name)) return ''
+
+  return name
+}
+
+function getConfiguredModels() {
+  const raw = process.env.GEMINI_MODELS ?? process.env.GEMINI_MODEL ?? ''
+
+  return String(raw)
+    .split(/[,;\s]+/)
+    .map(normalizeModelName)
+    .filter(Boolean)
+}
+
+function rankModelNames(names) {
+  const preferred = DEFAULT_GEMINI_MODELS
+  const seen = new Set()
+
+  return names
+    .map(normalizeModelName)
+    .filter((name) => {
+      if (!name || seen.has(name)) return false
+      seen.add(name)
+      return true
+    })
+    .sort((a, b) => {
+      const score = (name) => {
+        let value = 0
+        const preferredIndex = preferred.indexOf(name)
+
+        if (preferredIndex !== -1) value += 100 - preferredIndex * 5
+        if (/2\.5/i.test(name)) value += 30
+        else if (/2\.0/i.test(name)) value += 20
+        else if (/1\.5/i.test(name)) value += 10
+        if (/flash/i.test(name)) value += 12
+        if (/lite|8b/i.test(name)) value += 4
+        if (/pro/i.test(name)) value += 6
+        if (/preview|exp/i.test(name)) value -= 4
+        if (/latest/i.test(name)) value += 2
+        if (/embedding|aqa|imagen|veo|tts|audio|live|vision|image|learnlm|gemma/i.test(name)) {
+          value -= 50
+        }
+
+        return value
+      }
+
+      return score(b) - score(a)
+    })
+}
+
+function getCachedModels() {
+  if (modelCache.expiresAt > Date.now() && modelCache.models.length > 0) {
+    return modelCache.models
+  }
+
+  return null
+}
+
+function cacheModels(models) {
+  modelCache.models = models
+  modelCache.expiresAt = Date.now() + MODEL_CACHE_TTL_MS
+}
+
+async function fetchWithTimeout(url, options, timeoutMs) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), Math.max(1, timeoutMs))
+
+  try {
+    return await fetch(url, { ...options, signal: controller.signal })
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function readErrorDetail(response, apiKey) {
+  const text = await response.text().catch(() => '')
+  if (!text) return ''
+
+  let detail
+
+  try {
+    const data = JSON.parse(text)
+    detail = String(data?.error?.message || data?.error || text)
+  } catch {
+    detail = text
+  }
+
+  return truncate(redactSecret(detail, apiKey), 500)
+}
+
+function isApiKeyError(detail) {
+  return /api[\s_-]?key|invalid.*key|key.*invalid|unauthenticated|unregistered caller|permission denied|access not configured/i.test(
+    String(detail || '')
+  )
+}
+
+function isModelUnavailableDetail(detail) {
+  return /model.*(not found|not supported|does not exist|is not available|unsupported)|not found.*model|unknown model|no such model|does not support.*generateContent|only supports/i.test(
+    String(detail || '')
+  )
+}
+
+async function discoverModels(apiKey, deadline) {
+  const cached = getCachedModels()
+  if (cached) return { models: cached, status: 0, detail: '' }
+
+  const remaining = deadline - Date.now()
+  if (remaining < 1000) return { models: [], status: 0, detail: '' }
+
+  let response
+
+  try {
+    response = await fetchWithTimeout(
+      `${GEMINI_API_BASE}/models?pageSize=1000`,
+      {
+        method: 'GET',
+        headers: { 'x-goog-api-key': apiKey },
+      },
+      Math.min(MODEL_LIST_TIMEOUT_MS, remaining)
+    )
+  } catch (error) {
+    logSafe('warn', 'Model list request failed', { reason: error?.name || 'network' })
+    return { models: [], status: 0, detail: '' }
+  }
+
+  if (!response.ok) {
+    const detail = await readErrorDetail(response, apiKey)
+    logSafe('warn', 'Model list request rejected', {
+      status: response.status,
+      detail: truncate(detail, 160),
+    })
+    return { models: [], status: response.status, detail }
+  }
+
   const data = await response.json().catch(() => null)
-  const detail = redactSecret(data?.error?.message, apiKey)
+  const names = (Array.isArray(data?.models) ? data.models : [])
+    .filter(
+      (model) =>
+        Array.isArray(model?.supportedGenerationMethods) &&
+        model.supportedGenerationMethods.includes('generateContent')
+    )
+    .map((model) => normalizeModelName(model?.name))
+    .filter(Boolean)
 
-  if (response.status === 400 && /api key/i.test(detail)) {
-    return 'AI xizmati sozlanmagan. Iltimos, keyinroq qayta urinib ko‘ring.'
+  const ranked = rankModelNames(names)
+
+  if (ranked.length > 0) {
+    cacheModels(ranked)
+    logSafe('info', 'Gemini models discovered', {
+      count: ranked.length,
+      top: ranked.slice(0, 3).join(', '),
+    })
   }
 
-  if (response.status === 403) {
-    return 'AI xizmati ruxsat bermadi. Keyinroq qayta urinib ko‘ring.'
+  return { models: ranked, status: 0, detail: '' }
+}
+
+async function callModel(model, apiKey, contents, deadline) {
+  const remaining = deadline - Date.now()
+  if (remaining <= 500) return { kind: 'deadline', model }
+
+  const timeoutMs = Math.min(MODEL_REQUEST_TIMEOUT_MS, remaining)
+  let response
+
+  try {
+    response = await fetchWithTimeout(
+      `${GEMINI_API_BASE}/models/${encodeURIComponent(model)}:generateContent`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: SYSTEM_PROMPT }],
+          },
+          contents,
+          generationConfig: {
+            temperature: 0.7,
+            topP: 0.95,
+            maxOutputTokens: 1200,
+          },
+        }),
+      },
+      timeoutMs
+    )
+  } catch (error) {
+    if (error?.name === 'AbortError') return { kind: 'timeout', model }
+    logSafe('warn', 'Gemini request failed', { model, reason: error?.name || 'network' })
+    return { kind: 'network', model }
   }
 
-  if (response.status === 429) {
-    return 'So‘rovlar limiti tugadi. Bir oz kutib, qayta urinib ko‘ring.'
+  if (!response.ok) {
+    const detail = await readErrorDetail(response, apiKey)
+
+    if (response.status === 404 || isModelUnavailableDetail(detail)) {
+      logSafe('info', 'Gemini model unavailable, trying fallback', {
+        model,
+        status: response.status,
+      })
+      return { kind: 'model-missing', status: response.status, detail, model }
+    }
+
+    logSafe('warn', 'Gemini model returned an error', {
+      model,
+      status: response.status,
+      detail: truncate(detail, 160),
+    })
+
+    return { kind: 'http-error', status: response.status, detail, model }
   }
 
-  if (response.status === 404) {
-    return 'AI modeli topilmadi. Keyinroq qayta urinib ko‘ring.'
+  const data = await response.json().catch(() => null)
+  if (!data) return { kind: 'invalid-json', status: 502, model }
+
+  const reply = extractResponseText(data)
+  if (reply) return { kind: 'success', reply, model }
+
+  const finishReason = data?.candidates?.[0]?.finishReason
+  const blockReason = data?.promptFeedback?.blockReason
+
+  if (finishReason === 'SAFETY' || blockReason) {
+    return { kind: 'blocked', model, finishReason, blockReason }
   }
 
-  if (response.status >= 500) {
-    return 'AI servisi vaqtincha band. Bir oz kutib, qayta urinib ko‘ring.'
+  return { kind: 'empty', model, finishReason }
+}
+
+function mergeCandidates(current, discovered, tried) {
+  const merged = []
+
+  for (const model of rankModelNames(discovered)) {
+    if (!tried.has(model) && !merged.includes(model)) merged.push(model)
   }
 
-  return 'AI xizmatida xatolik yuz berdi. Qayta urinib ko‘ring.'
+  for (const model of current) {
+    if (!merged.includes(model)) merged.push(model)
+  }
+
+  return merged
+}
+
+function finalErrorPayload(failure) {
+  if (!failure) {
+    return {
+      status: 502,
+      error: 'AI xizmatiga ulanib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.',
+    }
+  }
+
+  if (failure.kind === 'timeout' || failure.kind === 'deadline') {
+    return {
+      status: 504,
+      error: 'AI javobi vaqtida kelmadi. Internet aloqasini tekshirib, qayta urinib ko‘ring.',
+    }
+  }
+
+  if (failure.kind === 'model-missing') {
+    return {
+      status: 502,
+      error:
+        'AI modeli hozircha javob bermayapti. Birozdan so‘ng qayta urinib ko‘ring. Muammo davom etsa, administrator GEMINI_API_KEY va model sozlamalarini tekshirsin.',
+    }
+  }
+
+  if (failure.kind === 'blocked') {
+    return {
+      status: 502,
+      error: 'Bu so‘rovga javob berilmadi. Savolni boshqacha ifodalab ko‘ring.',
+    }
+  }
+
+  if (failure.kind === 'empty') {
+    return {
+      status: 502,
+      error: 'Bo‘sh javob keldi. Savolni qisqaroq yoki aniqroq yozib ko‘ring.',
+    }
+  }
+
+  if (failure.kind === 'http-error' && failure.status === 429) {
+    return {
+      status: 429,
+      error: 'So‘rovlar limiti tugadi. Bir oz kutib, qayta urinib ko‘ring.',
+    }
+  }
+
+  if (failure.kind === 'http-error' && (failure.status === 401 || failure.status === 403)) {
+    return {
+      status: 500,
+      error: 'AI xizmati kaliti yoki ruxsatlari sozlanmagan. Administratorga murojaat qiling.',
+    }
+  }
+
+  return {
+    status: 502,
+    error: 'AI xizmatida xatolik yuz berdi. Birozdan so‘ng qayta urinib ko‘ring.',
+  }
 }
 
 export default async function handler(req, res) {
@@ -245,11 +591,13 @@ export default async function handler(req, res) {
     return sendJson(res, 415, { error: 'Content-Type application/json bo‘lishi kerak.' })
   }
 
-  const apiKey = process.env.GEMINI_API_KEY
+  const apiKey = readApiKey()
 
   if (!apiKey) {
+    logSafe('error', 'GEMINI_API_KEY is missing or empty')
     return sendJson(res, 500, {
-      error: 'AI xizmati sozlanmagan. Iltimos, keyinroq qayta urinib ko‘ring.',
+      error:
+        'AI xizmati sozlanmagan. Administrator Vercel’da GEMINI_API_KEY environment variable’ini qo‘shishi kerak.',
     })
   }
 
@@ -269,86 +617,102 @@ export default async function handler(req, res) {
     return sendJson(res, 400, { error: 'Savol matni topilmadi (prompt yoki messages kerak).' })
   }
 
-  const controller = new AbortController()
-  let timedOut = false
+  const deadline = Date.now() + REQUEST_TIMEOUT_MS
+  const tried = new Set()
+  let candidates = rankModelNames([...getConfiguredModels(), ...DEFAULT_GEMINI_MODELS])
+  let discoveryRequested = false
+  let attempts = 0
+  let lastFailure = null
 
-  const timeoutId = setTimeout(() => {
-    timedOut = true
-    controller.abort()
-  }, REQUEST_TIMEOUT_MS)
+  while (candidates.length > 0 && attempts < MAX_MODEL_ATTEMPTS && Date.now() < deadline) {
+    const model = candidates.shift()
 
-  try {
-    let lastErrorResponse = null
+    if (!model || tried.has(model)) continue
 
-    for (const model of GEMINI_MODELS) {
-      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`
-      const response = await fetch(apiUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
-        },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: SYSTEM_PROMPT }],
-          },
-          contents,
-          generationConfig: {
-            temperature: 0.7,
-            topP: 0.95,
-            maxOutputTokens: 1200,
-          },
-        }),
-        signal: controller.signal,
+    tried.add(model)
+    attempts += 1
+
+    const result = await callModel(model, apiKey, contents, deadline)
+
+    if (result.kind === 'success') {
+      logSafe('info', 'Gemini reply generated', { model })
+      return sendJson(res, 200, { reply: result.reply })
+    }
+
+    lastFailure = result
+
+    if (result.kind === 'blocked') {
+      return sendJson(res, 502, {
+        error: 'Bu so‘rovga javob berilmadi. Savolni boshqacha ifodalab ko‘ring.',
       })
+    }
 
-      if (response.status === 404) {
-        lastErrorResponse = response
-        continue
-      }
-
-      if (!response.ok) {
-        const statusCode = response.status === 429 ? 429 : 502
-        return sendJson(res, statusCode, { error: await readUpstreamError(response, apiKey) })
-      }
-
-      const data = await response.json()
-      const reply = extractResponseText(data)
-
-      if (!reply) {
-        const finishReason = data?.candidates?.[0]?.finishReason
-        const blockReason = data?.promptFeedback?.blockReason
-
-        return sendJson(res, 502, {
-          error:
-            finishReason === 'SAFETY' || blockReason
-              ? 'Bu so‘rovga javob berilmadi. Savolni boshqacha ifodalab ko‘ring.'
-              : 'Bo‘sh javob keldi. Savolni qisqaroq yoki aniqroq yozib ko‘ring.',
+    if (result.kind === 'http-error') {
+      if (result.status === 429) {
+        return sendJson(res, 429, {
+          error: 'So‘rovlar limiti tugadi. Bir oz kutib, qayta urinib ko‘ring.',
         })
       }
 
-      return sendJson(res, 200, { reply })
+      if (isApiKeyError(result.detail)) {
+        logSafe('error', 'Gemini API key rejected', {
+          status: result.status,
+          detail: truncate(result.detail, 160),
+        })
+        return sendJson(res, 500, {
+          error:
+            'AI xizmati kaliti noto‘g‘ri yoki ruxsatlari yetarli emas. Administratorga murojaat qiling.',
+        })
+      }
+
+      if (result.status === 400 && !isModelUnavailableDetail(result.detail)) {
+        return sendJson(res, 502, {
+          error: 'AI so‘rovni qabul qilmadi. Savolni qisqaroq yozib, qayta urinib ko‘ring.',
+        })
+      }
     }
 
-    const statusCode = lastErrorResponse?.status === 429 ? 429 : 502
-    return sendJson(res, statusCode, {
-      error: lastErrorResponse
-        ? await readUpstreamError(lastErrorResponse, apiKey)
-        : 'AI modeli topilmadi. Keyinroq qayta urinib ko‘ring.',
-    })
-  } catch (error) {
-    if (error?.name === 'AbortError') {
-      return sendJson(res, timedOut ? 504 : 499, {
-        error: timedOut
-          ? 'So‘rov 45 soniya ichida javob olmadi. Qayta urinib ko‘ring.'
-          : 'So‘rov bekor qilindi.',
+    const needsDiscovery =
+      result.kind === 'model-missing' ||
+      (result.kind === 'http-error' && isModelUnavailableDetail(result.detail))
+
+    if (needsDiscovery && !discoveryRequested) {
+      discoveryRequested = true
+      const discovery = await discoverModels(apiKey, deadline)
+
+      if (
+        discovery.status === 401 ||
+        discovery.status === 403 ||
+        isApiKeyError(discovery.detail)
+      ) {
+        logSafe('error', 'Gemini model list rejected', {
+          status: discovery.status,
+          detail: truncate(discovery.detail, 160),
+        })
+        return sendJson(res, 500, {
+          error:
+            'AI xizmati kaliti noto‘g‘ri yoki ruxsatlari yetarli emas. Administratorga murojaat qiling.',
+        })
+      }
+
+      candidates = mergeCandidates(candidates, discovery.models, tried)
+    }
+
+    if (result.kind === 'timeout' && deadline - Date.now() < 5000) {
+      return sendJson(res, 504, {
+        error: 'AI javobi vaqtida kelmadi. Internet aloqasini tekshirib, qayta urinib ko‘ring.',
       })
     }
-
-    return sendJson(res, 502, { error: 'AI xizmatiga ulanib bo‘lmadi. Qayta urinib ko‘ring.' })
-  } finally {
-    clearTimeout(timeoutId)
   }
+
+  const failure = finalErrorPayload(lastFailure)
+  logSafe('warn', 'Gemini request failed after all attempts', {
+    attempts,
+    kind: lastFailure?.kind || 'unknown',
+    status: lastFailure?.status || 0,
+  })
+
+  return sendJson(res, failure.status, { error: failure.error })
 }
 
 export const config = {

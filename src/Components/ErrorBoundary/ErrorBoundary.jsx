@@ -346,7 +346,9 @@ export default class ErrorBoundary extends Component {
   }
 
   componentDidCatch(error, info) {
-    console.error('Kredorium runtime error:', error, info?.componentStack || '')
+    if (import.meta.env.DEV) {
+      console.warn('Kredorium runtime error:', error, info?.componentStack || '')
+    }
   }
 
   componentDidUpdate(previousProps, previousState) {

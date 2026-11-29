@@ -78,8 +78,9 @@ function shuffle(items) {
 function buildSessionQueue(categories) {
   const queue = categories.flatMap((category) => {
     const meta = getCategoryMeta(category.id)
+    const questions = Array.isArray(category.questions) ? category.questions : []
 
-    return category.questions.map((question) => ({
+    return questions.map((question) => ({
       ...question,
       categoryId: category.id,
       categoryTitle: meta?.title ?? category.title,
@@ -95,7 +96,10 @@ function pickMixedCategoryIds() {
   const rest = allCategoryMeta.filter((category) => category.category !== 'Maktab fanlari')
   const picks = [...shuffle(school).slice(0, 1), ...shuffle(rest).slice(0, 2)]
 
-  return picks.length > 0 ? picks.map((category) => category.id) : [allCategoryMeta[0].id]
+  if (picks.length > 0) return picks.map((category) => category.id)
+
+  const fallback = allCategoryMeta[0]?.id
+  return fallback ? [fallback] : []
 }
 
 export default function Zakovat() {
@@ -162,14 +166,15 @@ export default function Zakovat() {
     try {
       if (categoryId) {
         const category = await loadCategory(categoryId)
-        const ids = category.questions.map((question) => question.id)
+        const questions = Array.isArray(category.questions) ? category.questions : []
+
+        if (!questions.length) throw new Error('Savollar topilmadi')
+
+        const ids = questions.map((question) => question.id)
 
         if (reset) resetCategoryProgress(categoryId, ids, { shuffle: shouldShuffle })
 
-        const { batch, start, total, completed } = getCategoryBatch(
-          categoryId,
-          category.questions
-        )
+        const { batch, start, total, completed } = getCategoryBatch(categoryId, questions)
 
         setActiveCategoryId(categoryId)
         setSessionStartCursor(start)
@@ -194,8 +199,12 @@ export default function Zakovat() {
       }
 
       const ids = pickMixedCategoryIds()
+      if (!ids.length) throw new Error('Savollar topilmadi')
+
       const categories = await Promise.all(ids.map((id) => loadCategory(id)))
       const queue = buildSessionQueue(categories)
+
+      if (!queue.length) throw new Error('Savollar topilmadi')
 
       setActiveCategoryId(null)
       setSessionStartCursor(0)
@@ -326,9 +335,9 @@ export default function Zakovat() {
     ? getCategoryMeta(activeCategoryId)?.questionCount ?? sessionTotal
     : sessionQuestions.length
   const remainingQuestions = activeCategoryId ? Math.max(activeCount - activeCursor, 0) : 0
-  const correctOption = currentQuestion?.options.find(
-    (option) => option.id === correctOptionId
-  )
+  const correctOption = Array.isArray(currentQuestion?.options)
+    ? currentQuestion.options.find((option) => option.id === correctOptionId)
+    : undefined
   const accuracyPercentage =
     stats.totalAnswered > 0 ? Math.round((stats.correctCount / stats.totalAnswered) * 100) : 0
   const questionProgress = sessionQuestions.length
@@ -724,7 +733,8 @@ export default function Zakovat() {
           </TiltBoard>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {currentQuestion.options.map((option) => {
+            {Array.isArray(currentQuestion.options) && currentQuestion.options.length > 0 ? (
+              currentQuestion.options.map((option) => {
               const isSelected = selectedOption === option.id
               const isRight = option.id === correctOptionId
 
@@ -772,7 +782,19 @@ export default function Zakovat() {
                   )}
                 </button>
               )
-            })}
+              })
+            ) : (
+              <div className="col-span-full rounded-xl border border-hairline bg-raised px-4 py-6 text-center">
+                <p className="text-sm text-muted">Bu savolda variantlar topilmadi.</p>
+                <button
+                  type="button"
+                  onClick={startNextQuestion}
+                  className="mt-3 inline-flex h-9 items-center rounded-lg bg-ink px-4 text-xs font-semibold text-paper transition-colors hover:bg-ember hover:text-ember-ink"
+                >
+                  Keyingi savol
+                </button>
+              </div>
+            )}
           </div>
 
           {isDone && (
@@ -825,6 +847,23 @@ export default function Zakovat() {
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {gameState === 'arena' && !currentQuestion && (
+        <div className="kredorium-fade-in rounded-2xl border border-hairline bg-raised px-6 py-12 text-center">
+          <p className="font-display text-lg font-semibold text-ink">Savol topilmadi</p>
+          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted">
+            Savollar ro‘yxati yangilanmagan bo‘lishi mumkin. Bosh ekranga qaytib, qayta urinib
+            ko‘ring.
+          </p>
+          <button
+            type="button"
+            onClick={handleBackToLobby}
+            className="mt-5 inline-flex h-10 items-center rounded-lg bg-ink px-5 text-xs font-semibold text-paper transition-colors hover:bg-ember hover:text-ember-ink"
+          >
+            Bosh ekranga qaytish
+          </button>
         </div>
       )}
 

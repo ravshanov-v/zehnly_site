@@ -191,6 +191,24 @@ function ErrorIcon() {
   )
 }
 
+function RetryIcon() {
+  return (
+    <svg
+      className="h-3.5 w-3.5"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M20 11a8 8 0 1 0-2.34 5.66" />
+      <path d="M20 4v7h-7" />
+    </svg>
+  )
+}
+
 function createId() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID()
   return `${Date.now()}-${Math.random().toString(16).slice(2)}`
@@ -415,16 +433,26 @@ function TypingIndicator() {
   )
 }
 
-function ErrorMessage({ text }) {
+function ErrorMessage({ text, onRetry }) {
   return (
     <div
       role="alert"
       className="flex items-start gap-2.5 rounded-2xl border border-negative/25 bg-negative/[0.07] px-4 py-3 text-sm text-negative"
     >
       <ErrorIcon />
-      <div>
+      <div className="min-w-0 flex-1">
         <p className="font-semibold text-negative">Javob olinmadi</p>
         <p className="mt-0.5 text-xs leading-6 text-negative/80">{text}</p>
+        {onRetry && (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="mt-2.5 inline-flex h-8 items-center gap-1.5 rounded-lg border border-negative/30 bg-negative/[0.06] px-3 text-[11px] font-semibold text-negative transition-colors hover:border-negative/50 hover:bg-negative/[0.12]"
+          >
+            <RetryIcon />
+            Qayta urinish
+          </button>
+        )}
       </div>
     </div>
   )
@@ -525,21 +553,14 @@ export default function AiYordamchi() {
     window.requestAnimationFrame(() => inputRef.current?.focus())
   }
 
-  const sendMessage = async (rawMessage) => {
-    const text = String(rawMessage ?? input).trim()
-    if (!text || isLoading) return
-
-    const userMessage = { id: createId(), role: 'user', text }
-    const nextMessages = [...messages, userMessage]
-
-    setMessages(nextMessages)
-    setInput('')
-    setError('')
-    setStatus('loading')
-    inputRef.current?.focus()
+  const requestReply = async (nextMessages) => {
+    if (requestRef.current) return
 
     const controller = new AbortController()
     requestRef.current = controller
+
+    setError('')
+    setStatus('loading')
 
     try {
       const answer = await generateGeminiReply(nextMessages, controller.signal)
@@ -559,6 +580,37 @@ export default function AiYordamchi() {
         setStatus('idle')
       }
     }
+  }
+
+  const sendMessage = async (rawMessage) => {
+    const text = String(rawMessage ?? input).trim()
+    if (!text || isLoading || requestRef.current) return
+
+    const userMessage = { id: createId(), role: 'user', text }
+    const nextMessages = [...messages, userMessage]
+
+    setMessages(nextMessages)
+    setInput('')
+    inputRef.current?.focus()
+
+    await requestReply(nextMessages)
+  }
+
+  const retryLastMessage = () => {
+    if (isLoading || requestRef.current) return
+
+    let lastUserIndex = -1
+
+    for (let index = messages.length - 1; index >= 0; index -= 1) {
+      if (messages[index]?.role === 'user') {
+        lastUserIndex = index
+        break
+      }
+    }
+
+    if (lastUserIndex === -1) return
+
+    requestReply(messages.slice(0, lastUserIndex + 1))
   }
 
   const handleSubmit = (event) => {
@@ -668,7 +720,7 @@ export default function AiYordamchi() {
 
                 {isLoading && <TypingIndicator />}
 
-                {error && <ErrorMessage text={error} />}
+                {error && <ErrorMessage text={error} onRetry={retryLastMessage} />}
               </div>
             )}
           </div>

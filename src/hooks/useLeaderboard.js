@@ -3,9 +3,24 @@ import { isSupabaseEnabled, supabase } from '../lib/supabase.js'
 import { useSession } from './useSession.js'
 
 const TOP_LIMIT = 50
+const LOAD_TIMEOUT_MS = 12000
 const PRIMARY_COLUMNS =
   'id,name,xp,tests_completed,correct_answers,total_answers,updated_at'
 const FALLBACK_COLUMNS = 'id,name,xp,tests_completed,correct_answers,updated_at'
+
+function withTimeout(promise, timeoutMs = LOAD_TIMEOUT_MS) {
+  let timerId
+
+  return Promise.race([
+    Promise.resolve(promise),
+    new Promise((_, reject) => {
+      timerId = setTimeout(
+        () => reject(new Error('Server javobi juda kechikdi. Qayta urinib ko‘ring.')),
+        timeoutMs
+      )
+    }),
+  ]).finally(() => clearTimeout(timerId))
+}
 
 const initialState = {
   status: isSupabaseEnabled ? 'loading' : 'unconfigured',
@@ -136,12 +151,12 @@ export function useLeaderboard() {
     let cancelled = false
 
     const load = async () => {
-      const top = await fetchTopRows()
+      const top = await withTimeout(fetchTopRows())
       if (cancelled) return
       if (top.error) throw top.error
 
       const rows = (top.data || []).map((row, index) => normalizeRow(row, index + 1))
-      const totalRanked = await fetchRankedCount()
+      const totalRanked = await withTimeout(fetchRankedCount())
       if (cancelled) return
 
       let current = null
@@ -152,11 +167,11 @@ export function useLeaderboard() {
         if (inTop) {
           current = { ...inTop, inTop: true }
         } else {
-          const own = await fetchOwnRow(session.id)
+          const own = await withTimeout(fetchOwnRow(session.id))
           if (cancelled) return
 
           if (!own.error && own.data && Number(own.data.xp) > 0) {
-            const rank = await fetchRank(session.id, Number(own.data.xp))
+            const rank = await withTimeout(fetchRank(session.id, Number(own.data.xp)))
             if (cancelled) return
             current = { ...normalizeRow(own.data, rank), inTop: false }
           }

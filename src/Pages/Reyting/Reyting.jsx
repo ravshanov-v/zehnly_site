@@ -253,15 +253,16 @@ function Podium({ rows, currentId, t, formatNumber }) {
 
 function LeaderboardRow({ row, isCurrent, t, formatNumber }) {
   const name = row.name || t('leaderboard.anonymous')
+  const rankLabel = row.rank ?? '—'
   const label =
     row.accuracy === null || row.accuracy === undefined
       ? t('leaderboard.podiumLabel', {
-          rank: row.rank,
+          rank: rankLabel,
           name,
           xp: formatNumber(row.xp),
         })
       : t('leaderboard.rowLabel', {
-          rank: row.rank,
+          rank: rankLabel,
           name,
           xp: formatNumber(row.xp),
           accuracy: row.accuracy,
@@ -279,7 +280,7 @@ function LeaderboardRow({ row, isCurrent, t, formatNumber }) {
       ].join(' ')}
     >
       <span className="font-mono text-[11px] font-semibold tabular-nums text-white/45">
-        {String(row.rank).padStart(2, '0')}
+        {row.rank ? String(row.rank).padStart(2, '0') : '—'}
       </span>
 
       <LeaderboardAvatar row={row} size="h-8 w-8 sm:h-9 sm:w-9" />

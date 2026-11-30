@@ -107,12 +107,16 @@ async function fetchRank(userId, xp) {
     if (Number.isFinite(rank) && rank > 0) return rank
   }
 
-  const { count } = await supabase
+  const fallback = await supabase
     .from('profiles')
     .select('id', { count: 'exact', head: true })
     .gt('xp', xp)
 
-  return (count || 0) + 1
+  const count = fallback.count
+
+  if (fallback.error || count === null || count === undefined) return null
+
+  return Number(count) + 1
 }
 
 export function useLeaderboard() {

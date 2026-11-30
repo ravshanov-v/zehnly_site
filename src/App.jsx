@@ -2,6 +2,7 @@ import { Suspense, useEffect, useLayoutEffect } from 'react';
 import { BrowserRouter, Routes, Route, Outlet, useLocation } from 'react-router-dom';
 import { ThemeProvider } from './context/ThemeContext';
 import { LanguageProvider } from './context/LanguageContext.jsx';
+import { useLanguage } from './context/useLanguage.js';
 import ToastProvider from './context/ToastProvider.jsx';
 import Navbar from './Components/Navbar/Navbar.jsx';
 import Footer from './Components/Footer/Footer.jsx';
@@ -15,40 +16,32 @@ const standaloneRoutes = routes.filter((route) => route.standalone);
 const SITE_URL = 'https://kredorium.uz';
 const formattedTotalQuestions = totalQuestions.toLocaleString('ru-RU');
 
-const PAGE_META = {
-  '/': {
-    title: "Kredorium — Bilim, Zakovat va O'quv Maskanlari Platformasi",
-    description: `Kredorium — O'zbekistondagi bilim, zakovat va o'quv maskanlari platformasi. ${formattedTotalQuestions} ta test savoli, 30 soniyalik interaktiv arena, o'quv maskanlari katalogi va shaxsiy o'sish analitikasi.`,
-  },
+const PAGE_META_KEYS = {
+  '/': { title: 'meta.home.title', description: 'meta.home.description' },
   '/oquv-maskanlari': {
-    title: "O'quv maskanlari — Kredorium",
-    description:
-      "O'quv maskanlari ma'lumotlari e'lon qilishdan oldin tekshirilmoqda. O'z markazingizni ko'rib chiqishga topshirish uchun biz bilan bog'laning.",
+    title: 'meta.centers.title',
+    description: 'meta.centers.description',
   },
-  '/zakovat': {
-    title: 'Zakovat arenasi — Kredorium',
-    description: `${formattedTotalQuestions} ta savol, ${categoryMeta.length} ta fan va 30 soniyalik taymer. Kredorium zakovat arenasida bilimingizni sinab ko'ring va XP to'plang.`,
-  },
+  '/zakovat': { title: 'meta.arena.title', description: 'meta.arena.description' },
   '/reyting': {
-    title: 'Reyting — Kredorium',
-    description:
-      "Kredorium live reytingi: eng faol bilimdonlar, XP va aniqlik ko'rsatkichlari. Top 50 o'rin va shaxsiy reytingingizni ko'ring.",
+    title: 'meta.leaderboard.title',
+    description: 'meta.leaderboard.description',
   },
-  '/ai-yordamchi': {
-    title: "Kredorium AI — O'quv yordamchi",
-    description:
-      "Kredorium AI — o'quv yordamchi. Matematika, tillar, mantiq va boshqa fanlar bo'yicha qadam-baqadam tushuntirish oling.",
-  },
+  '/ai-yordamchi': { title: 'meta.ai.title', description: 'meta.ai.description' },
   '/auth/recover': {
-    title: 'Parolni tiklash — Kredorium',
-    description: "Kredorium hisobingiz uchun yangi parol o'rnating.",
+    title: 'meta.recover.title',
+    description: 'meta.recover.description',
   },
 };
 
-const NOT_FOUND_META = {
-  title: 'Sahifa topilmadi — Kredorium',
-  description:
-    "Siz izlagan sahifa mavjud emas yoki boshqa manzilga ko'chirilgan. Kredorium bosh sahifasiga qaytib davom eting.",
+const NOT_FOUND_META_KEYS = {
+  title: 'meta.notFound.title',
+  description: 'meta.notFound.description',
+};
+
+const META_VARS = {
+  count: formattedTotalQuestions,
+  subjects: categoryMeta.length,
 };
 
 function setMeta(selector, attribute, value) {
@@ -58,14 +51,18 @@ function setMeta(selector, attribute, value) {
 
 function RouteMeta() {
   const location = useLocation();
+  const { t } = useLanguage();
 
   useEffect(() => {
-    const isNotFound = !PAGE_META[location.pathname];
-    const meta = isNotFound ? NOT_FOUND_META : PAGE_META[location.pathname];
-    const canonicalUrl = `${SITE_URL}${location.pathname}`;
+    const pathname = location.pathname.replace(/\/+$/, '') || '/';
+    const isNotFound = !PAGE_META_KEYS[pathname];
+    const metaKeys = isNotFound ? NOT_FOUND_META_KEYS : PAGE_META_KEYS[pathname];
+    const title = t(metaKeys.title, META_VARS);
+    const description = t(metaKeys.description, META_VARS);
+    const canonicalUrl = pathname === '/' ? `${SITE_URL}/` : `${SITE_URL}${pathname}`;
 
-    document.title = meta.title;
-    setMeta('meta[name="description"]', 'content', meta.description);
+    document.title = title;
+    setMeta('meta[name="description"]', 'content', description);
     setMeta(
       'meta[name="robots"]',
       'content',
@@ -73,15 +70,13 @@ function RouteMeta() {
         ? 'noindex, nofollow'
         : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'
     );
-    setMeta('meta[property="og:title"]', 'content', meta.title);
-    setMeta('meta[property="og:description"]', 'content', meta.description);
+    setMeta('meta[property="og:title"]', 'content', title);
+    setMeta('meta[property="og:description"]', 'content', description);
     setMeta('meta[property="og:url"]', 'content', canonicalUrl);
-    setMeta('meta[name="twitter:title"]', 'content', meta.title);
-    setMeta('meta[name="twitter:description"]', 'content', meta.description);
+    setMeta('meta[name="twitter:title"]', 'content', title);
+    setMeta('meta[name="twitter:description"]', 'content', description);
     setMeta('link[rel="canonical"]', 'href', canonicalUrl);
-  }, [location.pathname]);
-
-  return null;
+  }, [location.pathname, t]);
 }
 
 function ScrollToTop() {
@@ -95,6 +90,8 @@ function ScrollToTop() {
 }
 
 function RouteFallback() {
+  const { t } = useLanguage();
+
   return (
     <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4">
       <span className="relative flex h-10 w-10 items-center justify-center">
@@ -102,7 +99,7 @@ function RouteFallback() {
         <span className="h-1.5 w-1.5 rounded-full bg-ember" />
       </span>
       <span className="font-mono text-[9px] uppercase tracking-[0.24em] text-muted">
-        Yuklanmoqda
+        {t('common.loading')}
       </span>
     </div>
   );
@@ -120,13 +117,15 @@ function StandaloneFallback() {
 }
 
 function Layout() {
+  const { t } = useLanguage();
+
   return (
     <div className="flex min-h-screen flex-col transition-colors duration-300">
       <a
         href="#main-content"
         className="sr-only z-[80] rounded-lg bg-ember px-4 py-2 text-sm font-semibold text-ember-ink focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
       >
-        Asosiy kontentga o&apos;tish
+        {t('common.skipToContent')}
       </a>
       <Navbar />
       <main id="main-content" className="mx-auto w-full max-w-[1240px] flex-1 px-5 py-8 sm:px-8 sm:py-10">

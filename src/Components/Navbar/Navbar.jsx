@@ -19,6 +19,7 @@ import {
 import { mergeGuestFavorites } from '../../utils/favorites.js'
 import { mergeGuestProgress } from '../../utils/quizProgress.js'
 import { getNavLabel } from '../../utils/navLabels.js'
+import { getCategoryTitle } from '../../utils/categoryTitles.js'
 import { studyCenters } from '../../data/studyCenters.js'
 import AuthModal from '../AuthModal/AuthModal.jsx'
 import UserAvatar from '../UserAvatar.jsx'
@@ -61,7 +62,7 @@ export default function Navbar() {
   const dateLocale = RELATIVE_DATE_LOCALES[language] ?? RELATIVE_DATE_LOCALES.uz
   const historyLogs = records.map((record) => ({
     action: t('profile.history.action', {
-      category: record.categoryTitle,
+      category: getCategoryTitle(record.categoryId, record.categoryTitle, t),
       correct: record.correctCount,
       total: record.totalAnswered,
       xp: record.xp,

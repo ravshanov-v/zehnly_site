@@ -7,8 +7,9 @@
     "dev": "vite",
     "predev": "node scripts/zakovat/sync-counts.mjs",
     "build": "vite build",
-    "prebuild": "node scripts/zakovat/sync-counts.mjs",
+    "prebuild": "node scripts/zakovat/sync-counts.mjs && node scripts/check-locales.mjs",
     "lint": "eslint .",
+    "check:locales": "node scripts/check-locales.mjs",
     "audit": "node scripts/audit-questions.mjs",
     "preview": "vite preview",
     "sync:counts": "node scripts/zakovat/sync-counts.mjs"

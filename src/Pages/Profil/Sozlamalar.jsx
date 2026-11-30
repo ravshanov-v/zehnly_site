@@ -67,16 +67,27 @@ export default function Sozlamalar() {
       return;
     }
 
-    if (!('Notification' in window)) return;
-
-    let permission = Notification.permission;
-    if (permission === 'default') {
-      permission = await Notification.requestPermission();
+    if (!('Notification' in window)) {
+      showToast(t('profile.settings.notificationsUnsupported'), { variant: 'info' });
+      return;
     }
 
-    const enabled = permission === 'granted';
-    setNotifications(enabled);
-    writeNotificationsPreference(enabled);
+    try {
+      let permission = Notification.permission;
+      if (permission === 'default') {
+        permission = await Notification.requestPermission();
+      }
+
+      const enabled = permission === 'granted';
+      setNotifications(enabled);
+      writeNotificationsPreference(enabled);
+
+      if (!enabled) {
+        showToast(t('profile.settings.notificationsDenied'), { variant: 'info' });
+      }
+    } catch {
+      showToast(t('profile.settings.notificationsDenied'), { variant: 'info' });
+    }
   };
 
   const [password, setPassword] = useState('');
@@ -204,7 +215,8 @@ export default function Sozlamalar() {
           role="switch"
           aria-checked={notifications}
           aria-label={t('profile.settings.notificationsAria')}
-          className={`relative h-6 w-12 rounded-full transition-colors duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-ember/40 ${
+          disabled={!('Notification' in window)}
+          className={`relative h-6 w-12 rounded-full transition-colors duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-ember/40 disabled:cursor-not-allowed disabled:opacity-50 ${
             notifications ? 'bg-ember' : 'bg-ink/25'
           }`}
         >

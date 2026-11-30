@@ -1,10 +1,11 @@
 const DEFAULT_GEMINI_MODELS = [
+  'gemini-2.5-flash-lite',
+  'gemini-2.0-flash-lite',
   'gemini-2.5-flash',
   'gemini-2.0-flash',
-  'gemini-2.0-flash-lite',
-  'gemini-1.5-flash',
-  'gemini-1.5-flash-8b',
 ]
+
+const RETRYABLE_STATUS_CODES = new Set([429, 500, 502, 503, 504])
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta'
 const REQUEST_TIMEOUT_MS = 45000
@@ -30,14 +31,38 @@ globalThis[MODEL_CACHE_KEY] = modelCache
 const rateLimitStore = globalThis[RATE_LIMIT_KEY] ?? new Map()
 globalThis[RATE_LIMIT_KEY] = rateLimitStore
 
-const SYSTEM_PROMPT = [
-  'Siz Kredorium AI — o‘zbek tilida ishlaydigan o‘quv yordamchisiz.',
+const LANGUAGE_NAMES = {
+  uz: 'o‘zbek tilida',
+  en: 'ingliz tilida',
+  ru: 'rus tilida',
+  de: 'nemis tilida',
+}
+
+const BASE_SYSTEM_PROMPT = [
+  'Siz Kredorium AI — o‘quv yordamchisiz.',
   'Foydalanuvchiga tushunarli, qisqa va amaliy javob bering.',
   'Murakkab mavzularni oddiy misollar va qadam-baqadam tushuntirish bilan izohlang.',
   'Agar savol o‘quv yoki umumiy bilimga oid bo‘lmasa, qisqa va xushmuomala javob bering.',
   'Matematik formulalarni tushunarli matn yoki Unicode belgilar bilan yozing; LaTeX va $ belgilaridan foydalanmang.',
   'Foydalanuvchi so‘ramasa, juda uzun javob bermang.',
-].join('\n')
+]
+
+function normalizeLanguage(value) {
+  const code = String(value ?? '')
+    .trim()
+    .toLowerCase()
+
+  return Object.prototype.hasOwnProperty.call(LANGUAGE_NAMES, code) ? code : 'uz'
+}
+
+function buildSystemPrompt(language) {
+  const languageName = LANGUAGE_NAMES[normalizeLanguage(language)]
+
+  return [
+    ...BASE_SYSTEM_PROMPT,
+    `Javobni foydalanuvchi savoli yozilgan tilda bering. Agar savol tili noaniq yoki aralash bo‘lsa, ${languageName} javob bering.`,
+  ].join('\n')
+}
 
 function sendJson(res, statusCode, payload) {
   res.statusCode = statusCode
@@ -287,36 +312,44 @@ function rankModelNames(names) {
   const preferred = DEFAULT_GEMINI_MODELS
   const seen = new Set()
 
-  return names
+  const unique = names
     .map(normalizeModelName)
     .filter((name) => {
       if (!name || seen.has(name)) return false
       seen.add(name)
       return true
     })
-    .sort((a, b) => {
-      const score = (name) => {
-        let value = 0
-        const preferredIndex = preferred.indexOf(name)
 
-        if (preferredIndex !== -1) value += 100 - preferredIndex * 5
-        if (/2\.5/i.test(name)) value += 30
-        else if (/2\.0/i.test(name)) value += 20
-        else if (/1\.5/i.test(name)) value += 10
-        if (/flash/i.test(name)) value += 12
-        if (/lite|8b/i.test(name)) value += 4
-        if (/pro/i.test(name)) value += 6
-        if (/preview|exp/i.test(name)) value -= 4
-        if (/latest/i.test(name)) value += 2
-        if (/embedding|aqa|imagen|veo|tts|audio|live|vision|image|learnlm|gemma/i.test(name)) {
-          value -= 50
-        }
+  const score = (name) => {
+    let value = 0
 
-        return value
-      }
+    if (/2\.5/i.test(name)) value += 30
+    else if (/2\.0/i.test(name)) value += 20
+    else if (/1\.5/i.test(name)) value += 10
+    if (/flash/i.test(name)) value += 12
+    if (/lite|8b/i.test(name)) value += 4
+    if (/pro/i.test(name)) value += 6
+    if (/preview|exp/i.test(name)) value -= 4
+    if (/latest/i.test(name)) value += 2
+    if (/embedding|aqa|imagen|veo|tts|audio|live|vision|image|learnlm|gemma/i.test(name)) {
+      value -= 50
+    }
 
-      return score(b) - score(a)
-    })
+    return value
+  }
+
+  return unique.sort((a, b) => {
+    const aIndex = preferred.indexOf(a)
+    const bIndex = preferred.indexOf(b)
+
+    if (aIndex !== -1 || bIndex !== -1) {
+      if (aIndex === -1) return 1
+      if (bIndex === -1) return -1
+      return aIndex - bIndex
+    }
+
+    return score(b) - score(a)
+  })
 }
 
 function getCachedModels() {
@@ -369,6 +402,40 @@ function isModelUnavailableDetail(detail) {
   return /model.*(not found|not supported|does not exist|is not available|unsupported)|not found.*model|unknown model|no such model|does not support.*generateContent|only supports/i.test(
     String(detail || '')
   )
+}
+
+function isRetryableBadRequest(detail) {
+  return /system.?instruction|unsupported|not supported|does not support|invalid.*(?:model|argument|field)|unknown.*(?:field|name)|model.*(?:not|does not)/i.test(
+    String(detail || '')
+  )
+}
+
+function clampRetryAfter(value) {
+  return Math.min(Math.max(Math.round(value), 1), 3600)
+}
+
+function parseRetryAfter(value) {
+  const text = String(value ?? '').trim()
+  if (!text) return 0
+
+  if (/^\d+$/.test(text)) return clampRetryAfter(Number(text))
+
+  const timestamp = Date.parse(text)
+  if (Number.isNaN(timestamp)) return 0
+
+  return clampRetryAfter((timestamp - Date.now()) / 1000)
+}
+
+function readRetryAfter(response) {
+  try {
+    return parseRetryAfter(response?.headers?.get?.('retry-after'))
+  } catch {
+    return 0
+  }
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)))
 }
 
 async function discoverModels(apiKey, deadline) {
@@ -426,7 +493,7 @@ async function discoverModels(apiKey, deadline) {
   return { models: ranked, status: 0, detail: '' }
 }
 
-async function callModel(model, apiKey, contents, deadline) {
+async function callModel(model, apiKey, contents, deadline, systemPrompt) {
   const remaining = deadline - Date.now()
   if (remaining <= 500) return { kind: 'deadline', model }
 
@@ -444,7 +511,7 @@ async function callModel(model, apiKey, contents, deadline) {
         },
         body: JSON.stringify({
           systemInstruction: {
-            parts: [{ text: SYSTEM_PROMPT }],
+            parts: [{ text: systemPrompt }],
           },
           contents,
           generationConfig: {
@@ -479,7 +546,13 @@ async function callModel(model, apiKey, contents, deadline) {
       detail: truncate(detail, 160),
     })
 
-    return { kind: 'http-error', status: response.status, detail, model }
+    return {
+      kind: 'http-error',
+      status: response.status,
+      detail,
+      model,
+      retryAfter: readRetryAfter(response),
+    }
   }
 
   const data = await response.json().catch(() => null)
@@ -512,7 +585,7 @@ function mergeCandidates(current, discovered, tried) {
   return merged
 }
 
-function finalErrorPayload(failure) {
+function finalErrorPayload(failure, retryAfter = 0) {
   if (!failure) {
     return {
       status: 502,
@@ -550,9 +623,12 @@ function finalErrorPayload(failure) {
   }
 
   if (failure.kind === 'http-error' && failure.status === 429) {
+    const wait = retryAfter > 0 ? retryAfter : 15
+
     return {
       status: 429,
-      error: 'So‘rovlar limiti tugadi. Bir oz kutib, qayta urinib ko‘ring.',
+      retryAfter: wait,
+      error: `So‘rovlar limiti tugadi. Taxminan ${wait} soniyadan so‘ng qayta urinib ko‘ring.`,
     }
   }
 
@@ -582,7 +658,8 @@ export default async function handler(req, res) {
     const retryAfter = Math.max(1, Math.ceil((limit.resetAt - Date.now()) / 1000))
     res.setHeader('Retry-After', String(retryAfter))
     return sendJson(res, 429, {
-      error: 'So‘rovlar juda ko‘p. Bir oz kutib, qayta urinib ko‘ring.',
+      error: `So‘rovlar juda ko‘p. Taxminan ${retryAfter} soniyadan so‘ng qayta urinib ko‘ring.`,
+      retryAfter,
     })
   }
 
@@ -617,12 +694,14 @@ export default async function handler(req, res) {
     return sendJson(res, 400, { error: 'Savol matni topilmadi (prompt yoki messages kerak).' })
   }
 
+  const systemPrompt = buildSystemPrompt(body.language)
   const deadline = Date.now() + REQUEST_TIMEOUT_MS
   const tried = new Set()
   let candidates = rankModelNames([...getConfiguredModels(), ...DEFAULT_GEMINI_MODELS])
   let discoveryRequested = false
   let attempts = 0
   let lastFailure = null
+  let retryAfter = 0
 
   while (candidates.length > 0 && attempts < MAX_MODEL_ATTEMPTS && Date.now() < deadline) {
     const model = candidates.shift()
@@ -632,7 +711,7 @@ export default async function handler(req, res) {
     tried.add(model)
     attempts += 1
 
-    const result = await callModel(model, apiKey, contents, deadline)
+    const result = await callModel(model, apiKey, contents, deadline, systemPrompt)
 
     if (result.kind === 'success') {
       logSafe('info', 'Gemini reply generated', { model })
@@ -648,13 +727,9 @@ export default async function handler(req, res) {
     }
 
     if (result.kind === 'http-error') {
-      if (result.status === 429) {
-        return sendJson(res, 429, {
-          error: 'So‘rovlar limiti tugadi. Bir oz kutib, qayta urinib ko‘ring.',
-        })
-      }
+      if (result.retryAfter > 0) retryAfter = Math.max(retryAfter, result.retryAfter)
 
-      if (isApiKeyError(result.detail)) {
+      if (result.status === 401 || result.status === 403 || isApiKeyError(result.detail)) {
         logSafe('error', 'Gemini API key rejected', {
           status: result.status,
           detail: truncate(result.detail, 160),
@@ -665,10 +740,22 @@ export default async function handler(req, res) {
         })
       }
 
-      if (result.status === 400 && !isModelUnavailableDetail(result.detail)) {
+      if (
+        result.status === 400 &&
+        !isModelUnavailableDetail(result.detail) &&
+        !isRetryableBadRequest(result.detail)
+      ) {
         return sendJson(res, 502, {
           error: 'AI so‘rovni qabul qilmadi. Savolni qisqaroq yozib, qayta urinib ko‘ring.',
         })
+      }
+
+      if (
+        RETRYABLE_STATUS_CODES.has(result.status) &&
+        candidates.length > 0 &&
+        Date.now() + 600 < deadline
+      ) {
+        await sleep(result.status === 429 ? 400 : 300)
       }
     }
 
@@ -705,14 +792,22 @@ export default async function handler(req, res) {
     }
   }
 
-  const failure = finalErrorPayload(lastFailure)
+  const failure = finalErrorPayload(lastFailure, retryAfter)
   logSafe('warn', 'Gemini request failed after all attempts', {
     attempts,
     kind: lastFailure?.kind || 'unknown',
     status: lastFailure?.status || 0,
+    retryAfter,
   })
 
-  return sendJson(res, failure.status, { error: failure.error })
+  if (failure.retryAfter) {
+    res.setHeader('Retry-After', String(failure.retryAfter))
+  }
+
+  return sendJson(res, failure.status, {
+    error: failure.error,
+    ...(failure.retryAfter ? { retryAfter: failure.retryAfter } : {}),
+  })
 }
 
 export const config = {

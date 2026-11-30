@@ -11,6 +11,7 @@ import {
 } from '../../utils/authStore.js'
 import { mergeGuestFavorites } from '../../utils/favorites.js'
 import { mergeGuestHistory } from '../../utils/quizHistory.js'
+import { trapTabKey } from '../../utils/focusTrap.js'
 import { syncGuestStatsToProfile } from '../../utils/profileStore.js'
 import { useToast } from '../../context/useToast.js'
 import { useLanguage } from '../../context/useLanguage.js'
@@ -179,6 +180,7 @@ function PasswordStrength({ strength }) {
 export default function AuthModal({ onClose }) {
   const dialogRef = useRef(null)
   const panelRef = useRef(null)
+  const onCloseRef = useRef(onClose)
   const { showToast } = useToast()
   const { t } = useLanguage()
   const [mode, setMode] = useState('login')
@@ -217,19 +219,37 @@ export default function AuthModal({ onClose }) {
   const [showResetConfirm, setShowResetConfirm] = useState(false)
 
   useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
+
+  useEffect(() => {
+    const previouslyFocused = document.activeElement
+    const previousOverflow = document.body.style.overflow
+    const dialog = dialogRef.current
+
     const onKeyDown = (event) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        onCloseRef.current?.()
+        return
+      }
+
+      trapTabKey(event, dialog)
     }
 
     document.addEventListener('keydown', onKeyDown)
     document.body.style.overflow = 'hidden'
-    dialogRef.current?.focus()
+    dialog?.focus()
 
     return () => {
       document.removeEventListener('keydown', onKeyDown)
-      document.body.style.overflow = ''
+      document.body.style.overflow = previousOverflow
+
+      if (previouslyFocused instanceof HTMLElement && document.contains(previouslyFocused)) {
+        previouslyFocused.focus({ preventScroll: true })
+      }
     }
-  }, [onClose])
+  }, [])
 
   const isLogin = mode === 'login'
   const isRegister = mode === 'register'

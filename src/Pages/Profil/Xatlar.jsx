@@ -1,4 +1,5 @@
 import { useLanguage } from '../../context/useLanguage.js'
+import { getCategoryTitle } from '../../utils/categoryTitles.js'
 import { formatRelativeDate, RELATIVE_DATE_LOCALES } from '../../utils/quizHistory.js'
 
 export default function Xatlar({ records = [] }) {
@@ -56,7 +57,9 @@ export default function Xatlar({ records = [] }) {
                     isLatest ? 'text-ink' : 'text-ink-soft'
                   }`}
                 >
-                  {t('profile.results.completed', { category: record.categoryTitle })}
+                  {t('profile.results.completed', {
+                    category: getCategoryTitle(record.categoryId, record.categoryTitle, t),
+                  })}
                 </h4>
                 <p className="mt-0.5 text-xs leading-5 text-muted">
                   {t('profile.results.summary', {

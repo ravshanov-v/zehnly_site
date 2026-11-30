@@ -4,6 +4,85 @@ const MAX_MESSAGES = 16
 const MAX_MESSAGE_LENGTH = 4000
 const MAX_TOTAL_LENGTH = 24000
 
+const ERROR_MESSAGES = {
+  uz: {
+    emptyQuestion: 'Savol matni bo‘sh. Iltimos, savolingizni yozing.',
+    invalidRequest: 'So‘rov formati noto‘g‘ri. Savolni qisqaroq yozib, qayta urinib ko‘ring.',
+    notFound: 'AI xizmati topilmadi. Sahifani yangilab, qayta urinib ko‘ring.',
+    unsupported: 'AI xizmati so‘rovni qabul qilmadi. Sahifani yangilab, qayta urinib ko‘ring.',
+    rateLimited: (seconds) =>
+      `So‘rovlar limiti tugadi. Taxminan ${seconds} soniyadan so‘ng qayta urinib ko‘ring.`,
+    rateLimitedNoWait: 'So‘rovlar limiti tugadi. Bir oz kutib, qayta urinib ko‘ring.',
+    timeout:
+      'So‘rov 45 soniya ichida javob olmadi. Internet aloqasini tekshirib, qayta urinib ko‘ring.',
+    unavailable: 'AI servisi vaqtincha band. Bir oz kutib, qayta urinib ko‘ring.',
+    serverError: (status) => `Server xatosi (${status}). Qayta urinib ko‘ring.`,
+    unexpectedResponse:
+      'AI serveri kutilmagan javob qaytardi. Sahifani yangilab, qayta urinib ko‘ring.',
+    emptyReply: 'Bo‘sh javob keldi. Savolni qisqaroq yoki aniqroq yozib ko‘ring.',
+    network: 'Tarmoq xatosi yuz berdi. Internet aloqasini tekshirib, qayta urinib ko‘ring.',
+    unknown: 'Noma’lum xatolik yuz berdi. Qayta urinib ko‘ring.',
+    aborted: 'So‘rov bekor qilindi.',
+  },
+  en: {
+    emptyQuestion: 'Your question is empty. Please type something.',
+    invalidRequest: 'The request was invalid. Try a shorter question and try again.',
+    notFound: 'The AI service was not found. Refresh the page and try again.',
+    unsupported: 'The AI service rejected the request. Refresh the page and try again.',
+    rateLimited: (seconds) =>
+      `You have reached the request limit. Try again in about ${seconds} seconds.`,
+    rateLimitedNoWait: 'You have reached the request limit. Please wait a moment and try again.',
+    timeout: 'The request timed out after 45 seconds. Check your connection and try again.',
+    unavailable: 'The AI service is temporarily busy. Please wait a moment and try again.',
+    serverError: (status) => `Server error (${status}). Please try again.`,
+    unexpectedResponse:
+      'The AI server returned an unexpected response. Refresh the page and try again.',
+    emptyReply: 'The reply was empty. Try a shorter or clearer question.',
+    network: 'A network error occurred. Check your internet connection and try again.',
+    unknown: 'Something went wrong. Please try again.',
+    aborted: 'The request was cancelled.',
+  },
+  ru: {
+    emptyQuestion: 'Текст вопроса пуст. Пожалуйста, напишите свой вопрос.',
+    invalidRequest: 'Неверный формат запроса. Сократите вопрос и попробуйте снова.',
+    notFound: 'Сервис AI не найден. Обновите страницу и попробуйте снова.',
+    unsupported: 'Сервис AI отклонил запрос. Обновите страницу и попробуйте снова.',
+    rateLimited: (seconds) =>
+      `Лимит запросов исчерпан. Попробуйте снова примерно через ${seconds} секунд.`,
+    rateLimitedNoWait: 'Лимит запросов исчерпан. Подождите немного и попробуйте снова.',
+    timeout: 'Запрос не получил ответа за 45 секунд. Проверьте подключение и попробуйте снова.',
+    unavailable: 'Сервис AI временно занят. Подождите немного и попробуйте снова.',
+    serverError: (status) => `Ошибка сервера (${status}). Попробуйте снова.`,
+    unexpectedResponse: 'Сервер AI вернул неожиданный ответ. Обновите страницу и попробуйте снова.',
+    emptyReply: 'Пришёл пустой ответ. Попробуйте более короткий или точный вопрос.',
+    network: 'Произошла сетевая ошибка. Проверьте подключение к интернету и попробуйте снова.',
+    unknown: 'Произошла неизвестная ошибка. Попробуйте снова.',
+    aborted: 'Запрос отменён.',
+  },
+  de: {
+    emptyQuestion: 'Deine Frage ist leer. Bitte schreibe etwas.',
+    invalidRequest: 'Die Anfrage war ungültig. Formuliere die Frage kürzer und versuche es erneut.',
+    notFound: 'Der KI-Dienst wurde nicht gefunden. Lade die Seite neu und versuche es erneut.',
+    unsupported: 'Der KI-Dienst hat die Anfrage abgelehnt. Lade die Seite neu und versuche es erneut.',
+    rateLimited: (seconds) =>
+      `Das Anfragelimit ist erreicht. Versuche es in etwa ${seconds} Sekunden erneut.`,
+    rateLimitedNoWait: 'Das Anfragelimit ist erreicht. Warte einen Moment und versuche es erneut.',
+    timeout: 'Die Anfrage hat nach 45 Sekunden nicht geantwortet. Prüfe die Verbindung und versuche es erneut.',
+    unavailable: 'Der KI-Dienst ist vorübergehend ausgelastet. Warte einen Moment und versuche es erneut.',
+    serverError: (status) => `Serverfehler (${status}). Bitte versuche es erneut.`,
+    unexpectedResponse:
+      'Der KI-Server hat eine unerwartete Antwort zurückgegeben. Lade die Seite neu und versuche es erneut.',
+    emptyReply: 'Die Antwort war leer. Versuche eine kürzere oder klarere Frage.',
+    network: 'Ein Netzwerkfehler ist aufgetreten. Prüfe deine Internetverbindung und versuche es erneut.',
+    unknown: 'Ein unbekannter Fehler ist aufgetreten. Bitte versuche es erneut.',
+    aborted: 'Die Anfrage wurde abgebrochen.',
+  },
+}
+
+function messagesFor(language) {
+  return ERROR_MESSAGES[language] || ERROR_MESSAGES.uz
+}
+
 function buildRequestMessages(conversation) {
   let remaining = MAX_TOTAL_LENGTH
   const messages = []
@@ -46,45 +125,34 @@ async function readResponsePayload(response) {
   }
 }
 
-function fallbackErrorMessage(status) {
-  if (status === 400) {
-    return 'So‘rov formati noto‘g‘ri. Savolni qisqaroq yozib, qayta urinib ko‘ring.'
-  }
+function readRetryAfter(response, data) {
+  const fromBody = Number(data?.retryAfter)
+  if (Number.isFinite(fromBody) && fromBody > 0) return Math.ceil(fromBody)
 
-  if (status === 404) {
-    return 'AI xizmati topilmadi. Sahifani yangilab, qayta urinib ko‘ring.'
+  try {
+    const header = Number(response.headers?.get?.('retry-after'))
+    return Number.isFinite(header) && header > 0 ? Math.ceil(header) : 0
+  } catch {
+    return 0
   }
-
-  if (status === 405 || status === 415) {
-    return 'AI xizmati so‘rovni qabul qilmadi. Sahifani yangilab, qayta urinib ko‘ring.'
-  }
-
-  if (status === 429) {
-    return 'So‘rovlar limiti tugadi. Bir oz kutib, qayta urinib ko‘ring.'
-  }
-
-  if (status === 504) {
-    return 'So‘rov 45 soniya ichida javob olmadi. Internet aloqasini tekshirib, qayta urinib ko‘ring.'
-  }
-
-  if (status >= 500) {
-    return 'AI servisi vaqtincha band. Bir oz kutib, qayta urinib ko‘ring.'
-  }
-
-  return `Server xatosi (${status}). Qayta urinib ko‘ring.`
 }
 
-async function readApiError(response) {
-  const { data, isJson } = await readResponsePayload(response)
-  const detail = typeof data?.error === 'string' ? data.error.trim() : ''
+async function readApiError(response, errors) {
+  const { data } = await readResponsePayload(response)
+  const retryAfter = readRetryAfter(response, data)
+  const { status } = response
 
-  if (detail) return detail
-
-  if (!isJson) {
-    return 'AI serveri kutilmagan javob qaytardi. Sahifani yangilab, qayta urinib ko‘ring.'
+  if (status === 429) {
+    return retryAfter > 0 ? errors.rateLimited(retryAfter) : errors.rateLimitedNoWait
   }
 
-  return fallbackErrorMessage(response.status)
+  if (status === 400) return errors.invalidRequest
+  if (status === 404) return errors.notFound
+  if (status === 405 || status === 415) return errors.unsupported
+  if (status === 504) return errors.timeout
+  if (status >= 500) return errors.unavailable
+
+  return errors.serverError(status)
 }
 
 function extractReply(data) {
@@ -93,11 +161,12 @@ function extractReply(data) {
   return ''
 }
 
-export async function generateGeminiReply(conversation, externalSignal) {
+export async function generateGeminiReply(conversation, externalSignal, language = 'uz') {
   const messages = buildRequestMessages(conversation)
+  const errors = messagesFor(language)
 
   if (!messages.length) {
-    throw createApiError('Savol matni bo‘sh. Iltimos, savolingizni yozing.')
+    throw createApiError(errors.emptyQuestion)
   }
 
   const controller = new AbortController()
@@ -121,63 +190,51 @@ export async function generateGeminiReply(conversation, externalSignal) {
         'Content-Type': 'application/json',
         Accept: 'application/json',
       },
-      body: JSON.stringify({ messages }),
+      body: JSON.stringify({ messages, language }),
       cache: 'no-store',
       credentials: 'same-origin',
       signal: controller.signal,
     })
 
     if (!response.ok) {
-      throw createApiError(await readApiError(response), response.status)
+      throw createApiError(await readApiError(response, errors), response.status)
     }
 
     const { data, isJson } = await readResponsePayload(response)
 
     if (!isJson || !data) {
-      throw createApiError(
-        'AI serveri kutilmagan javob qaytardi. Sahifani yangilab, qayta urinib ko‘ring.',
-        response.status
-      )
+      throw createApiError(errors.unexpectedResponse, response.status)
     }
 
     const answer = extractReply(data)
 
     if (!answer) {
-      throw createApiError(
-        'Bo‘sh javob keldi. Savolni qisqaroq yoki aniqroq yozib ko‘ring.',
-        response.status
-      )
+      throw createApiError(errors.emptyReply, response.status)
     }
 
     return answer
   } catch (error) {
     if (error?.name === 'AbortError') {
       if (externalSignal?.aborted && !timedOut) {
-        const abortedError = new Error('So‘rov bekor qilindi.', { cause: error })
+        const abortedError = new Error(errors.aborted, { cause: error })
         abortedError.name = 'AbortError'
         throw abortedError
       }
 
-      const timeoutError = new Error(
-        'So‘rov 45 soniya ichida javob olmadi. Internet aloqasini tekshirib, qayta urinib ko‘ring.',
-        { cause: error }
-      )
+      const timeoutError = new Error(errors.timeout, { cause: error })
       timeoutError.name = 'TimeoutError'
       throw timeoutError
     }
 
     if (error instanceof TypeError) {
-      const networkError = new Error(
-        'Tarmoq xatosi yuz berdi. Internet aloqasini tekshirib, qayta urinib ko‘ring.',
-        { cause: error }
-      )
+      const networkError = new Error(errors.network, { cause: error })
       networkError.name = 'NetworkError'
       throw networkError
     }
 
     if (error instanceof Error) throw error
 
-    throw createApiError('Noma’lum xatolik yuz berdi. Qayta urinib ko‘ring.', 0, error)
+    throw createApiError(errors.unknown, 0, error)
   } finally {
     window.clearTimeout(timeoutId)
     externalSignal?.removeEventListener('abort', handleExternalAbort)

@@ -1,36 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Spark } from '../../Components/Marks.jsx'
+import { useLanguage } from '../../context/useLanguage.js'
 import { useTheme } from '../../context/useTheme.js'
 import { generateGeminiReply } from '../../utils/geminiClient.js'
 
-const starterPrompts = [
-  {
-    label: 'Matematikadan misol yechishga yordam ber',
-    description: 'Qadam-baqadam yechim va tushuntirish',
-    prompt:
-      'Matematikadan misol yechishga yordam ber. Menga bitta misol ber va uni qadam-baqadam yechib tushuntir.',
-    icon: <MathIcon />,
-  },
-  {
-    label: 'Ingliz tili grammatikasini tushuntir',
-    description: 'Qoidalar va misollar bilan',
-    prompt:
-      'Ingliz tili grammatikasini tushuntir. Present Perfect mavzusini misollar bilan sodda tilda tushuntir.',
-    icon: <LanguageIcon />,
-  },
-  {
-    label: 'Mantiqiy savol ber',
-    description: 'Fikrlashni sinab ko‘ramiz',
-    prompt: 'Menga bitta qiziqarli mantiqiy savol ber va javobni darhol aytma.',
-    icon: <LogicIcon />,
-  },
-  {
-    label: 'Fotosintezni sodda tushuntir',
-    description: 'Biologiya mavzusini oson izohla',
-    prompt: 'Fotosintez jarayonini sodda tilda va qisqa qadamlar bilan tushuntir.',
-    icon: <ScienceIcon />,
-  },
+const STARTERS = [
+  { id: 'math', icon: <MathIcon /> },
+  { id: 'english', icon: <LanguageIcon /> },
+  { id: 'logic', icon: <LogicIcon /> },
+  { id: 'science', icon: <ScienceIcon /> },
 ]
 
 function MathIcon() {
@@ -362,6 +341,7 @@ function AiAvatar() {
 }
 
 function CopyButton({ text }) {
+  const { t } = useLanguage()
   const [copied, setCopied] = useState(false)
   const timerRef = useRef(null)
 
@@ -385,10 +365,10 @@ function CopyButton({ text }) {
       type="button"
       onClick={handleCopy}
       className="inline-flex h-7 items-center gap-1.5 rounded-lg px-1.5 text-[10px] font-medium text-muted transition-colors hover:bg-ink/[0.05] hover:text-ink"
-      aria-label={copied ? 'Javob nusxalandi' : 'Javobni nusxalash'}
+      aria-label={copied ? t('ai.copiedAria') : t('ai.copyAria')}
     >
       {copied ? <CheckIcon /> : <CopyIcon />}
-      {copied ? 'Nusxalandi' : 'Nusxalash'}
+      {copied ? t('ai.copied') : t('ai.copy')}
     </button>
   )
 }
@@ -418,6 +398,8 @@ function ChatMessage({ message }) {
 }
 
 function TypingIndicator() {
+  const { t } = useLanguage()
+
   return (
     <div className="flex items-start gap-3" role="status" aria-live="polite">
       <AiAvatar />
@@ -427,13 +409,15 @@ function TypingIndicator() {
           <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-ember [animation-delay:-0.12s]" />
           <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-ember" />
         </span>
-        <span className="text-xs text-muted">Kredorium AI o‘ylamoqda...</span>
+        <span className="text-xs text-muted">{t('ai.typing')}</span>
       </div>
     </div>
   )
 }
 
 function ErrorMessage({ text, onRetry }) {
+  const { t } = useLanguage()
+
   return (
     <div
       role="alert"
@@ -441,7 +425,7 @@ function ErrorMessage({ text, onRetry }) {
     >
       <ErrorIcon />
       <div className="min-w-0 flex-1">
-        <p className="font-semibold text-negative">Javob olinmadi</p>
+        <p className="font-semibold text-negative">{t('ai.errorTitle')}</p>
         <p className="mt-0.5 text-xs leading-6 text-negative/80">{text}</p>
         {onRetry && (
           <button
@@ -450,7 +434,7 @@ function ErrorMessage({ text, onRetry }) {
             className="mt-2.5 inline-flex h-8 items-center gap-1.5 rounded-lg border border-negative/30 bg-negative/[0.06] px-3 text-[11px] font-semibold text-negative transition-colors hover:border-negative/50 hover:bg-negative/[0.12]"
           >
             <RetryIcon />
-            Qayta urinish
+            {t('ai.retry')}
           </button>
         )}
       </div>
@@ -459,25 +443,26 @@ function ErrorMessage({ text, onRetry }) {
 }
 
 function EmptyState({ onPrompt }) {
+  const { t } = useLanguage()
+
   return (
     <div className="flex flex-1 flex-col items-center justify-center py-6 text-center animate-fadeIn sm:py-8">
       <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-ember/25 gradient-brand text-ember-ink sm:h-14 sm:w-14">
         <Spark className="h-5 w-5 sm:h-6 sm:w-6" />
       </span>
       <h1 className="mt-4 font-display text-[clamp(1.8rem,4vw,2.65rem)] font-semibold tracking-[-0.04em] text-ink sm:mt-5">
-        Qanday yordam bera olaman?
+        {t('ai.emptyTitle')}
       </h1>
       <p className="mt-2 max-w-md text-[13px] leading-6 text-muted sm:text-sm">
-        Savol yozing yoki tayyor mavzulardan birini tanlang. Kredorium AI tushuntiradi,
-        mashq qilishga va reja tuzishga yordam beradi.
+        {t('ai.emptyDesc')}
       </p>
 
       <div className="mt-6 grid w-full max-w-2xl gap-2.5 sm:mt-8 sm:grid-cols-2 sm:gap-3">
-        {starterPrompts.map((starter) => (
+        {STARTERS.map((starter) => (
           <button
-            key={starter.label}
+            key={starter.id}
             type="button"
-            onClick={() => onPrompt(starter.prompt)}
+            onClick={() => onPrompt(t(`ai.starters.${starter.id}.prompt`))}
             className="group flex items-start gap-3 rounded-2xl border border-hairline bg-raised p-3.5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-ember/40 hover:bg-raised sm:p-4"
           >
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-hairline bg-ink/[0.04] text-ember transition-colors group-hover:border-ember/30 group-hover:text-ink">
@@ -485,10 +470,10 @@ function EmptyState({ onPrompt }) {
             </span>
             <span className="min-w-0">
               <span className="block text-[13px] font-medium leading-5 text-ink">
-                {starter.label}
+                {t(`ai.starters.${starter.id}.label`)}
               </span>
               <span className="mt-1 block text-[11px] leading-5 text-muted">
-                {starter.description}
+                {t(`ai.starters.${starter.id}.description`)}
               </span>
             </span>
           </button>
@@ -499,6 +484,7 @@ function EmptyState({ onPrompt }) {
 }
 
 export default function AiYordamchi() {
+  const { t, language } = useLanguage()
   const { theme, toggleTheme } = useTheme()
   const isDark = theme === 'dark'
   const [messages, setMessages] = useState([])
@@ -563,7 +549,7 @@ export default function AiYordamchi() {
     setStatus('loading')
 
     try {
-      const answer = await generateGeminiReply(nextMessages, controller.signal)
+      const answer = await generateGeminiReply(nextMessages, controller.signal, language)
 
       if (requestRef.current !== controller) return
 
@@ -573,7 +559,7 @@ export default function AiYordamchi() {
       ])
     } catch (requestError) {
       if (requestError?.name === 'AbortError' || requestRef.current !== controller) return
-      setError(requestError?.message || 'Noma’lum xatolik yuz berdi. Qayta urinib ko‘ring.')
+      setError(requestError?.message || t('ai.fallbackError'))
     } finally {
       if (requestRef.current === controller) {
         requestRef.current = null
@@ -636,8 +622,8 @@ export default function AiYordamchi() {
             <span className="text-base leading-none" aria-hidden="true">
               ←
             </span>
-            <span className="hidden sm:inline">Bosh sahifaga qaytish</span>
-            <span className="sm:hidden">Bosh sahifa</span>
+            <span className="hidden sm:inline">{t('ai.backHome')}</span>
+            <span className="sm:hidden">{t('ai.backHomeShort')}</span>
           </Link>
 
           <div className="flex items-center gap-2.5 sm:gap-3">
@@ -655,12 +641,12 @@ export default function AiYordamchi() {
             <button
               type="button"
               onClick={resetChat}
-              aria-label="Yangi suhbat boshlash"
-              title="Yangi suhbat"
+              aria-label={t('ai.newChat')}
+              title={t('ai.newChat')}
               className="inline-flex h-9 items-center gap-2 rounded-xl border border-hairline bg-ink/[0.03] px-2.5 text-[12px] font-medium text-muted transition-colors hover:border-hairline-strong hover:bg-ink/[0.06] hover:text-ink sm:px-3"
             >
               <PlusIcon />
-              <span className="hidden sm:inline">Yangi suhbat</span>
+              <span className="hidden sm:inline">{t('ai.newChat')}</span>
             </button>
 
             <button
@@ -668,8 +654,8 @@ export default function AiYordamchi() {
               onClick={toggleTheme}
               role="switch"
               aria-checked={isDark}
-              aria-label={isDark ? 'Yorugʻ rejimga oʻtish' : 'Tun rejimiga oʻtish'}
-              title={isDark ? 'Yorugʻ rejim' : 'Tun rejimi'}
+              aria-label={isDark ? t('navbar.themeToLight') : t('navbar.themeToDark')}
+              title={isDark ? t('navbar.themeLight') : t('navbar.themeDark')}
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-hairline bg-transparent text-ink transition-colors hover:border-hairline-strong hover:bg-ink/[0.04] active:scale-95"
             >
               {isDark ? (
@@ -712,7 +698,7 @@ export default function AiYordamchi() {
               <div
                 className="space-y-6"
                 aria-live="polite"
-                aria-label="Suhbat xabarlari"
+                aria-label={t('ai.messagesLabel')}
               >
                 {messages.map((message) => (
                   <ChatMessage key={message.id} message={message} />
@@ -731,7 +717,7 @@ export default function AiYordamchi() {
             <form onSubmit={handleSubmit}>
               <div className="rounded-2xl border border-hairline-strong bg-raised p-2 transition-all focus-within:border-ember/50 focus-within:ring-4 focus-within:ring-ember/10">
                 <label htmlFor="ai-chat-input" className="sr-only">
-                  Savolingiz
+                  {t('ai.inputLabel')}
                 </label>
                 <textarea
                   id="ai-chat-input"
@@ -741,7 +727,7 @@ export default function AiYordamchi() {
                   onChange={(event) => setInput(event.target.value)}
                   onKeyDown={handleKeyDown}
                   maxLength={4000}
-                  placeholder="Kredorium AI orqali savol bering..."
+                  placeholder={t('ai.inputPlaceholder')}
                   className="min-h-12 max-h-40 w-full resize-none bg-transparent px-2.5 py-2 text-sm leading-6 text-ink outline-none placeholder:text-muted"
                 />
 
@@ -749,8 +735,8 @@ export default function AiYordamchi() {
                   <button
                     type="submit"
                     disabled={!input.trim() || isLoading}
-                    aria-label="Xabar yuborish"
-                    title="Yuborish"
+                    aria-label={t('ai.send')}
+                    title={t('ai.sendTitle')}
                     className="ml-auto flex h-9 w-9 items-center justify-center rounded-xl gradient-brand text-ember-ink transition-all hover:brightness-110 disabled:pointer-events-none disabled:opacity-40"
                   >
                     {isLoading ? (
@@ -764,7 +750,7 @@ export default function AiYordamchi() {
             </form>
 
             <p className="mt-2 text-center text-[10px] leading-4 text-muted">
-              Enter — yuborish · Shift + Enter — yangi qator · AI xato qilishi mumkin
+              {t('ai.hint')}
             </p>
           </div>
         </div>

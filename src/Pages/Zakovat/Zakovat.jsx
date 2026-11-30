@@ -20,6 +20,8 @@ import {
   resetCategoryProgress,
 } from '../../utils/quizProgress.js'
 import { recordQuizResult } from '../../utils/profileStore.js'
+import { getCategoryTitle } from '../../utils/categoryTitles.js'
+import { useLanguage } from '../../context/useLanguage.js'
 import { useQuizProgress } from '../../hooks/useQuizProgress.js'
 import { ArrowRight, ArrowUpRight } from '../../Components/Marks.jsx'
 import Reveal from '../../Components/Reveal.jsx'
@@ -38,14 +40,12 @@ const EMPTY_STATS = {
 
 const formattedTotal = totalQuestions.toLocaleString('ru-RU')
 
-function notifySessionResult({ totalAnswered, correctCount, totalEarnedXP }) {
+function notifySessionResult(title, body) {
   try {
     if (localStorage.getItem('kredorium_notifications') !== 'true') return
     if (!('Notification' in window) || Notification.permission !== 'granted') return
 
-    new Notification('Kredorium sessiyasi yakunlandi', {
-      body: `${correctCount}/${totalAnswered} to'g'ri javob · ${totalEarnedXP} XP`,
-    })
+    new Notification(title, { body })
   } catch {
     // Bildirishnoma yuborilmasa ham sessiya saqlanadi
   }
@@ -103,6 +103,7 @@ function pickMixedCategoryIds() {
 }
 
 export default function Zakovat() {
+  const { t } = useLanguage()
   const [gameState, setGameState] = useState('lobby')
   const [timeLeft, setTimeLeft] = useState(ARENA_SECONDS)
   const [selectedOption, setSelectedOption] = useState(null)
@@ -117,10 +118,30 @@ export default function Zakovat() {
   const [loadError, setLoadError] = useState('')
   const resolvedQuestionRef = useRef(false)
   const sessionRecordIdRef = useRef(null)
+  const arenaLoadingRef = useRef(false)
 
   const historyStats = computeStats(getHistory())
   const progressState = useQuizProgress()
   const isLoading = loadingCategoryId !== null
+
+  const groupTitles = {
+    'maktab-fanlari': t('arena.groupSchool'),
+    'it-yonalishlari': t('arena.groupIt'),
+    tillar: t('arena.groupLanguages'),
+  }
+
+  const groupDescriptions = {
+    'maktab-fanlari': t('arena.groupSchoolDesc'),
+    'it-yonalishlari': t('arena.groupItDesc'),
+    tillar: t('arena.groupLanguagesDesc'),
+  }
+
+  const getGroupLabel = (category) => {
+    if (category === 'Maktab fanlari') return t('arena.groupSchool')
+    if (category === "IT yo'nalishlari") return t('arena.groupIt')
+    if (category === 'Tillar') return t('arena.groupLanguages')
+    return category
+  }
 
   const currentQuestion = sessionQuestions[questionIndex] || null
   const correctOptionId = currentQuestion?.correct ?? null
@@ -158,8 +179,9 @@ export default function Zakovat() {
   }, [gameState, isAnswered, timeLeft, currentQuestion, activeCategoryId])
 
   const startArena = async (categoryId = null, { reset = false, shuffle: shouldShuffle = false } = {}) => {
-    if (isLoading) return
+    if (arenaLoadingRef.current || isLoading) return
 
+    arenaLoadingRef.current = true
     setLoadingCategoryId(categoryId ?? 'mixed')
     setLoadError('')
 
@@ -219,8 +241,9 @@ export default function Zakovat() {
       sessionRecordIdRef.current = null
       setGameState('arena')
     } catch {
-      setLoadError("Savollarni yuklab bo'lmadi. Qayta urinib ko'ring.")
+      setLoadError(t('arena.loadError'))
     } finally {
+      arenaLoadingRef.current = false
       setLoadingCategoryId(null)
     }
   }
@@ -253,7 +276,7 @@ export default function Zakovat() {
       const meta = activeCategoryId ? getCategoryMeta(activeCategoryId) : null
       const record = createHistoryRecord({
         categoryId: activeCategoryId,
-        categoryTitle: meta?.title || 'Aralash savollar',
+        categoryTitle: meta?.title || t('arena.mixed'),
         categoryGroup: meta?.category || 'Arena',
         totalAnswered: stats.totalAnswered,
         correctCount: stats.correctCount,
@@ -280,7 +303,14 @@ export default function Zakovat() {
         }).catch(() => {})
       }
 
-      notifySessionResult(stats)
+      notifySessionResult(
+        t('arena.notificationTitle'),
+        t('arena.notificationBody', {
+          correct: stats.correctCount,
+          total: stats.totalAnswered,
+          xp: stats.totalEarnedXP,
+        })
+      )
     }
 
     setGameState('summary')
@@ -292,7 +322,7 @@ export default function Zakovat() {
       return
     }
 
-    setGameState('arena')
+    startArena()
   }
 
   const handleSelectOption = (id) => {
@@ -353,36 +383,35 @@ export default function Zakovat() {
               <span className="relative flex h-1.5 w-1.5">
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-ember" />
               </span>
-              Ochiq arena · interaktiv
+              {t('arena.badge')}
             </span>
 
             <h1 className="mt-6 font-display text-[clamp(2.8rem,6.6vw,5.4rem)] font-semibold leading-[0.98] tracking-[-0.05em] text-ink">
-              Zakovat <span className="text-ember">arenasi.</span>
+              {t('arena.title')} <span className="text-ember">{t('arena.titleAccent')}</span>
             </h1>
 
             <div className="mt-5 grid gap-6 sm:grid-cols-[1fr_auto] sm:items-end">
               <p className="max-w-xl text-pretty text-sm leading-7 text-muted sm:text-base">
-                Har bir savol uchun 30 soniya. Bilim, tezlik va sovuqqonlik — maydonda faqat
-                shu uchtasi hal qiladi.
+                {t('arena.heroDesc')}
               </p>
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
                 <span className="flex items-baseline gap-1.5 font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
                   <strong className="font-display text-base font-semibold text-ink">
                     {allCategoryMeta.length}
                   </strong>{' '}
-                  fan
+                  {t('arena.subjectLabel')}
                 </span>
                 <span className="h-3 w-px bg-hairline" />
                 <span className="flex items-baseline gap-1.5 font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
                   <strong className="font-display text-base font-semibold text-ink">
                     {formattedTotal}
                   </strong>{' '}
-                  savol
+                  {t('arena.questionLabel')}
                 </span>
                 <span className="h-3 w-px bg-hairline" />
                 <span className="flex items-baseline gap-1.5 font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
                   <strong className="font-display text-base font-semibold text-ink">30</strong>{' '}
-                  soniya
+                  {t('arena.secondsLabel')}
                 </span>
               </div>
             </div>
@@ -398,17 +427,15 @@ export default function Zakovat() {
               <div className="relative grid gap-10 lg:grid-cols-[1fr_auto] lg:items-center">
                 <div>
                   <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-muted">
-                    Ochiq arena · aralash rejim
+                    {t('arena.mixedBadge')}
                   </span>
                   <h2 className="mt-4 max-w-xl font-display text-[clamp(2rem,4.2vw,3.2rem)] font-semibold leading-[1.02] tracking-[-0.045em] text-ink">
-                    30 soniya. Bir savol.
+                    {t('arena.heroTitle')}
                     <br />
-                    <span className="text-ember">Cheksiz o‘sish.</span>
+                    <span className="text-ember">{t('arena.heroTitleAccent')}</span>
                   </h2>
                   <p className="mt-5 max-w-md text-sm leading-7 text-muted">
-                    Aralash rejimda barcha fanlardan savollar olasiz yoki yo‘nalishni tanlab,
-                    bilimingizni aynan o‘sha sohada sinab ko‘rasiz. Har bir to‘g‘ri javob XP
-                    beradi.
+                    {t('arena.heroDesc2')}
                   </p>
 
                   <div className="mt-8 flex flex-col items-start gap-4 sm:flex-row sm:items-center">
@@ -418,7 +445,7 @@ export default function Zakovat() {
                       disabled={isLoading}
                       className="group inline-flex h-12 items-center gap-3 rounded-xl bg-ember pl-5 pr-2 text-sm font-semibold text-ember-ink transition-all hover:-translate-y-0.5 hover:brightness-110 active:scale-[0.98] disabled:cursor-wait disabled:opacity-70"
                     >
-                      {loadingCategoryId === 'mixed' ? 'Yuklanmoqda…' : 'Arenaga kirish'}
+                      {loadingCategoryId === 'mixed' ? t('arena.loading') : t('arena.enter')}
                       <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-ember-ink/15 transition-transform duration-200 group-hover:translate-x-0.5">
                         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="h-3.5 w-3.5">
                           <path d="M8 5v14l11-7z" />
@@ -426,7 +453,7 @@ export default function Zakovat() {
                       </span>
                     </button>
                     <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-muted">
-                      30s taymer · +XP
+                      {t('arena.timerHint')}
                     </span>
                   </div>
                   {loadError && (
@@ -444,12 +471,12 @@ export default function Zakovat() {
                     <div className="text-center">
                       <span className="block font-display text-6xl font-semibold leading-none text-ink">30</span>
                       <span className="mt-2 block font-mono text-[8px] uppercase tracking-[0.2em] text-muted">
-                        soniya / savol
+                        {t('arena.secondsPerQuestion')}
                       </span>
                     </div>
                   </div>
                   <div className="rounded-lg border border-hairline bg-paper px-4 py-2 font-mono text-[8px] uppercase tracking-[0.16em] text-muted">
-                    {formattedTotal} savol bazasi
+                    {t('arena.questionBase', { count: formattedTotal })}
                   </div>
                 </div>
               </div>
@@ -459,13 +486,14 @@ export default function Zakovat() {
           <section className="flex flex-col gap-5">
             <Reveal className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <span className="kicker">Yo‘nalishlar</span>
+                <span className="kicker">{t('arena.directions')}</span>
                 <h2 className="mt-4 font-display text-[clamp(2rem,4vw,3rem)] font-semibold leading-[1.02] tracking-[-0.045em] text-ink">
-                  Fanni <span className="text-ember">tanlang.</span>
+                  {t('arena.chooseSubject')}{' '}
+                  <span className="text-ember">{t('arena.chooseSubjectAccent')}</span>
                 </h2>
               </div>
               <p className="max-w-xs text-sm leading-6 text-muted sm:text-right">
-                Fan kartasini bosib, o‘sha yo‘nalishdan tasodifiy savol bilan arenaga kiring.
+                {t('arena.chooseSubjectDesc')}
               </p>
             </Reveal>
 
@@ -474,13 +502,15 @@ export default function Zakovat() {
                 <section className="rounded-2xl border border-hairline bg-raised p-5 sm:p-6">
                   <div className="flex flex-wrap items-baseline gap-3">
                     <h3 className="font-display text-xl font-semibold tracking-tight text-ink">
-                      {group.title}
+                      {groupTitles[group.id] || group.title}
                     </h3>
                     <span className="ml-auto font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
-                      {group.items.length} ta fan
+                      {t('arena.subjectGroupCount', { count: group.items.length })}
                     </span>
                   </div>
-                  <p className="mt-1.5 text-xs leading-5 text-muted">{group.description}</p>
+                  <p className="mt-1.5 text-xs leading-5 text-muted">
+                    {groupDescriptions[group.id] || group.description}
+                  </p>
 
                   <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
                     {group.items.map((subject) => {
@@ -491,6 +521,7 @@ export default function Zakovat() {
                       )
                       const subjectCompleted =
                         subject.questionCount > 0 && subjectCursor >= subject.questionCount
+                      const subjectTitle = getCategoryTitle(subject.id, subject.title, t)
 
                       return (
                       <button
@@ -504,22 +535,29 @@ export default function Zakovat() {
                       >
                         <div className="flex w-full items-start justify-between gap-2">
                           <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-ember/10 font-display text-sm font-semibold text-ember">
-                            {subjectMark(subject.title)}
+                            {subjectMark(subjectTitle)}
                           </span>
                           <ArrowUpRight className="h-3.5 w-3.5 text-muted transition-all duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-ember" />
                         </div>
                         <div>
                           <h4 className="text-[13px] font-semibold leading-tight text-ink">
-                            {subject.title}
+                            {subjectTitle}
                           </h4>
                           <span className="mt-1 block font-mono text-[9px] uppercase tracking-[0.1em] text-muted">
                             {loadingCategoryId === subject.id
-                              ? 'Yuklanmoqda…'
+                              ? t('arena.loading')
                               : subjectCompleted
-                                ? `${subject.questionCount.toLocaleString('ru-RU')} savol · yakunlangan`
+                                ? t('arena.completedCount', {
+                                    count: subject.questionCount.toLocaleString('ru-RU'),
+                                  })
                                 : subjectCursor > 0
-                                  ? `${subjectCursor.toLocaleString('ru-RU')} / ${subject.questionCount.toLocaleString('ru-RU')} savol`
-                                  : `${subject.questionCount.toLocaleString('ru-RU')} savol`}
+                                  ? t('arena.progressCount', {
+                                      cursor: subjectCursor.toLocaleString('ru-RU'),
+                                      total: subject.questionCount.toLocaleString('ru-RU'),
+                                    })
+                                  : t('arena.questionCount', {
+                                      count: subject.questionCount.toLocaleString('ru-RU'),
+                                    })}
                           </span>
                           {subject.questionCount > 0 && subjectCursor > 0 && (
                             <span className="mt-2 block h-1 w-full overflow-hidden rounded-full bg-ink/[0.06]">
@@ -548,7 +586,7 @@ export default function Zakovat() {
             <div className="rounded-2xl border border-hairline bg-raised p-5">
               <div className="flex items-center justify-between">
                 <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-muted">
-                  Shaxsiy rekord
+                  {t('arena.personalRecord')}
                 </span>
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-ember/10 text-ember">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="h-3.5 w-3.5">
@@ -563,11 +601,14 @@ export default function Zakovat() {
                       {historyStats.bestAccuracy}%
                     </span>
                     <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted">
-                      aniqlik
+                      {t('arena.accuracy')}
                     </span>
                   </div>
                   <p className="mt-2 text-xs leading-5 text-muted">
-                    {historyStats.totalTests} ta sessiya · eng yaxshi {historyStats.bestXp} XP
+                    {t('arena.bestSessions', {
+                      count: historyStats.totalTests,
+                      xp: historyStats.bestXp,
+                    })}
                   </p>
                 </>
               ) : (
@@ -577,11 +618,11 @@ export default function Zakovat() {
                       —
                     </span>
                     <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted">
-                      natija
+                      {t('arena.result')}
                     </span>
                   </div>
                   <p className="mt-2 text-xs leading-5 text-muted">
-                    Birinchi sessiyadan so‘ng eng yaxshi natijangiz shu yerda paydo bo‘ladi.
+                    {t('arena.noRecord')}
                   </p>
                 </>
               )}
@@ -590,7 +631,7 @@ export default function Zakovat() {
             <div className="rounded-2xl border border-hairline bg-raised p-5">
               <div className="flex items-center justify-between">
                 <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-muted">
-                  Savollar bazasi
+                  {t('arena.questionsBase')}
                 </span>
                 <span className="h-1.5 w-1.5 rounded-full bg-ember/70" />
               </div>
@@ -599,18 +640,21 @@ export default function Zakovat() {
                   {formattedTotal}
                 </span>
                 <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted">
-                  savol
+                  {t('arena.questionLabel')}
                 </span>
               </div>
               <p className="mt-2 text-xs leading-5 text-muted">
-                {allCategoryMeta.length} fan · 3 yo‘nalish · har savolga 30 soniya
+                {t('arena.questionsBaseDesc', {
+                  subjects: allCategoryMeta.length,
+                  groups: categoryGroups.length,
+                })}
               </p>
             </div>
 
             <div className="rounded-2xl border border-hairline bg-raised p-5">
               <div className="flex items-center justify-between">
                 <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-muted">
-                  Sizning natijangiz
+                  {t('arena.yourResult')}
                 </span>
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
@@ -623,13 +667,13 @@ export default function Zakovat() {
                   {historyStats.totalTests}
                 </span>
                 <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted">
-                  sessiya
+                  {t('arena.session')}
                 </span>
               </div>
               <p className="mt-2 text-xs leading-5 text-muted">
                 {historyStats.totalTests > 0
-                  ? `Jami ${historyStats.xp.toLocaleString('ru-RU')} XP to‘plangan`
-                  : 'Birinchi savolga javob bering — natijalar shu yerda to‘planadi'}
+                  ? t('arena.totalXp', { xp: historyStats.xp.toLocaleString('ru-RU') })
+                  : t('arena.startFirst')}
               </p>
             </div>
           </section>
@@ -641,12 +685,13 @@ export default function Zakovat() {
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-hairline bg-raised px-4 py-3.5 sm:px-5">
             <div className="flex flex-wrap items-center gap-2.5">
               <span className="inline-flex items-center gap-1.5 rounded-md border border-ember/25 bg-ember/[0.06] px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.1em] text-ember">
-                {currentQuestion.categoryGroup} · {currentQuestion.categoryTitle}
+                {getGroupLabel(currentQuestion.categoryGroup)} ·{' '}
+                {getCategoryTitle(currentQuestion.categoryId, currentQuestion.categoryTitle, t)}
               </span>
               <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted">
                 {activeCategoryId ? (
                   <>
-                    Savol{' '}
+                    {t('arena.questionOf')}{' '}
                     <strong className="mx-0.5 text-xs text-ink">
                       {Math.min(sessionStartCursor + questionIndex + 1, sessionTotal).toLocaleString(
                         'ru-RU'
@@ -654,12 +699,12 @@ export default function Zakovat() {
                     </strong>{' '}
                     / {sessionTotal.toLocaleString('ru-RU')}
                     <span className="ml-2 text-muted/70">
-                       ({questionIndex + 1}/{sessionQuestions.length} to‘plam)
+                      ({questionIndex + 1}/{sessionQuestions.length} {t('arena.setOf')})
                     </span>
                   </>
                 ) : (
                   <>
-                    Savol{' '}
+                    {t('arena.questionOf')}{' '}
                     <strong className="mx-0.5 text-xs text-ink">{questionIndex + 1}</strong> /{' '}
                     {sessionQuestions.length.toLocaleString('ru-RU')}
                   </>
@@ -711,7 +756,7 @@ export default function Zakovat() {
                 onClick={finishSession}
                 className="rounded-lg border border-hairline px-3.5 py-2 font-mono text-[9px] uppercase tracking-[0.12em] text-muted transition-colors hover:border-negative/50 hover:text-negative"
               >
-                Yakunlash
+                {t('arena.finish')}
               </button>
             </div>
           </div>
@@ -725,7 +770,7 @@ export default function Zakovat() {
 
           <TiltBoard className="relative overflow-hidden rounded-2xl border border-hairline bg-raised px-6 py-12 text-center sm:px-12 sm:py-14">
             <span className="relative font-mono text-[9px] uppercase tracking-[0.2em] text-muted">
-              Savol
+              {t('arena.questionOf')}
             </span>
             <p className="relative mx-auto mt-4 max-w-3xl font-display text-[clamp(1.5rem,3.2vw,2.4rem)] font-semibold leading-[1.15] tracking-[-0.03em] text-ink">
               &ldquo;{currentQuestion.question}&rdquo;
@@ -777,7 +822,7 @@ export default function Zakovat() {
                   <span className="pt-1.5 text-sm font-medium leading-6">{option.text}</span>
                   {isDone && isRight && !isSelected && (
                     <span className="ml-auto shrink-0 self-center rounded-full bg-positive/10 px-2 py-0.5 font-mono text-[8px] uppercase tracking-[0.12em] text-positive">
-                      To&apos;g&apos;ri
+                      {t('arena.correct')}
                     </span>
                   )}
                 </button>
@@ -785,13 +830,13 @@ export default function Zakovat() {
               })
             ) : (
               <div className="col-span-full rounded-xl border border-hairline bg-raised px-4 py-6 text-center">
-                <p className="text-sm text-muted">Bu savolda variantlar topilmadi.</p>
+                <p className="text-sm text-muted">{t('arena.noOptions')}</p>
                 <button
                   type="button"
                   onClick={startNextQuestion}
                   className="mt-3 inline-flex h-9 items-center rounded-lg bg-ink px-4 text-xs font-semibold text-paper transition-colors hover:bg-ember hover:text-ember-ink"
                 >
-                  Keyingi savol
+                  {t('arena.nextQuestion')}
                 </button>
               </div>
             )}
@@ -812,14 +857,14 @@ export default function Zakovat() {
                 <div>
                   <p className="text-sm font-semibold text-ink">
                     {isCorrect
-                      ? `To‘g‘ri javob! +${currentQuestion.xp} XP hisobingizga qo‘shildi.`
+                      ? t('arena.correctBanner', { xp: currentQuestion.xp })
                       : isTimeout
-                        ? 'Vaqt tugadi.'
-                        : 'Afsuski, javob xato.'}
+                        ? t('arena.timeoutBanner')
+                        : t('arena.wrongBanner')}
                   </p>
                   {!isCorrect && correctOption && (
                     <p className="mt-1 text-xs leading-5 text-muted">
-                      To‘g‘ri javob:{' '}
+                      {t('arena.correctAnswer')}{' '}
                       <span className="font-medium text-positive">
                         {correctOption.id}) {correctOption.text}
                       </span>
@@ -834,7 +879,7 @@ export default function Zakovat() {
                   onClick={startNextQuestion}
                   className="inline-flex h-10 items-center gap-2 rounded-lg bg-ink px-4 text-xs font-semibold text-paper transition-colors hover:bg-ember hover:text-ember-ink"
                 >
-                  Keyingi savol
+                  {t('arena.nextQuestion')}
                   <ArrowRight className="h-3.5 w-3.5" />
                 </button>
                 <button
@@ -842,7 +887,7 @@ export default function Zakovat() {
                   onClick={handleBackToLobby}
                   className="inline-flex h-10 items-center rounded-lg border border-hairline px-4 text-xs font-medium text-muted transition-colors hover:border-hairline-strong hover:text-ink"
                 >
-                  Bosh ekran
+                  {t('arena.lobby')}
                 </button>
               </div>
             </div>
@@ -852,17 +897,18 @@ export default function Zakovat() {
 
       {gameState === 'arena' && !currentQuestion && (
         <div className="kredorium-fade-in rounded-2xl border border-hairline bg-raised px-6 py-12 text-center">
-          <p className="font-display text-lg font-semibold text-ink">Savol topilmadi</p>
+          <p className="font-display text-lg font-semibold text-ink">
+            {t('arena.noQuestionTitle')}
+          </p>
           <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted">
-            Savollar ro‘yxati yangilanmagan bo‘lishi mumkin. Bosh ekranga qaytib, qayta urinib
-            ko‘ring.
+            {t('arena.noQuestionDesc')}
           </p>
           <button
             type="button"
             onClick={handleBackToLobby}
             className="mt-5 inline-flex h-10 items-center rounded-lg bg-ink px-5 text-xs font-semibold text-paper transition-colors hover:bg-ember hover:text-ember-ink"
           >
-            Bosh ekranga qaytish
+            {t('arena.backToLobby')}
           </button>
         </div>
       )}
@@ -873,15 +919,16 @@ export default function Zakovat() {
 
             <div className="relative mx-auto max-w-2xl">
               <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-muted">
-                {activeMeta?.title || 'Fan'} · {activeCount.toLocaleString('ru-RU')} savol
+                {t('arena.cycleBadge', {
+                  title: getCategoryTitle(activeCategoryId, activeMeta?.title, t),
+                  count: activeCount.toLocaleString('ru-RU'),
+                })}
               </span>
               <h2 className="mt-4 font-display text-[clamp(2.2rem,5vw,3.6rem)] font-semibold leading-[1.02] tracking-[-0.045em] text-ink">
-                Bosqich yakunlandi.
+                {t('arena.cycleTitle')}
               </h2>
               <p className="mx-auto mt-5 max-w-lg text-sm leading-7 text-muted">
-                Bu fan bo‘yicha {activeCount.toLocaleString('ru-RU')} ta savolning barchasini
-                ishladingiz. Endi boshidan boshlashingiz yoki savollarni aralashtirib davom
-                ettirishingiz mumkin.
+                {t('arena.cycleDesc', { count: activeCount.toLocaleString('ru-RU') })}
               </p>
 
               <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
@@ -890,7 +937,7 @@ export default function Zakovat() {
                   onClick={() => startArena(activeCategoryId, { reset: true })}
                   className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-ember px-6 text-xs font-semibold text-ember-ink transition-all hover:-translate-y-0.5 hover:brightness-110 active:scale-[0.98] sm:w-auto"
                 >
-                  Boshidan boshlash
+                  {t('arena.restart')}
                   <ArrowRight className="h-3.5 w-3.5" />
                 </button>
                 <button
@@ -898,14 +945,14 @@ export default function Zakovat() {
                   onClick={() => startArena(activeCategoryId, { reset: true, shuffle: true })}
                   className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-hairline-strong px-6 text-xs font-semibold text-ink transition-colors hover:border-ember/50 hover:bg-ink/[0.04] sm:w-auto"
                 >
-                  Aralashtirib davom etish
+                  {t('arena.shuffleContinue')}
                 </button>
                 <button
                   type="button"
                   onClick={handleBackToLobby}
                   className="inline-flex h-11 w-full items-center justify-center rounded-xl px-4 text-xs font-medium text-muted transition-colors hover:text-ink sm:w-auto"
                 >
-                  Bosh ekranga qaytish
+                  {t('arena.backToLobby')}
                 </button>
               </div>
             </div>
@@ -919,10 +966,12 @@ export default function Zakovat() {
 
             <div className="relative mx-auto max-w-2xl">
               <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-muted">
-                {activeMeta?.title || 'Aralash savollar'} · Yakunlandi
+                {t('arena.summaryBadge', {
+                  title: getCategoryTitle(activeCategoryId, activeMeta?.title, t),
+                })}
               </span>
               <h2 className="mt-4 font-display text-[clamp(2.2rem,5vw,3.6rem)] font-semibold leading-[1.02] tracking-[-0.045em] text-ink">
-                Sessiya yakunlandi.
+                {t('arena.summaryTitle')}
               </h2>
 
               <div className="mt-8 flex items-baseline justify-center gap-3">
@@ -930,24 +979,26 @@ export default function Zakovat() {
                   {accuracyPercentage}%
                 </span>
                 <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-muted">
-                  aniqlik
+                  {t('arena.accuracy')}
                 </span>
               </div>
 
               <p className="mt-4 font-mono text-[9px] uppercase tracking-[0.16em] text-muted">
-                Jami ishlangan savollar — {stats.totalAnswered} ta
+                {t('arena.totalAnswered', { count: stats.totalAnswered })}
               </p>
               {activeCategoryId && activeCount > 0 && (
                 <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.16em] text-muted">
-                  Jarayon — {Math.min(activeCursor, activeCount).toLocaleString('ru-RU')} /{' '}
-                  {activeCount.toLocaleString('ru-RU')}
+                  {t('arena.progressLabel', {
+                    cursor: Math.min(activeCursor, activeCount).toLocaleString('ru-RU'),
+                    total: activeCount.toLocaleString('ru-RU'),
+                  })}
                 </p>
               )}
 
               <div className="mx-auto mt-8 grid max-w-xl divide-y divide-hairline overflow-hidden rounded-2xl border border-hairline sm:grid-cols-3 sm:divide-x sm:divide-y-0">
                 <div className="p-5">
                   <span className="font-mono text-[8px] uppercase tracking-[0.16em] text-muted">
-                    To‘g‘ri
+                    {t('arena.correct')}
                   </span>
                   <p className="mt-2 font-display text-3xl font-semibold leading-none text-ink">
                     {stats.correctCount}
@@ -955,7 +1006,7 @@ export default function Zakovat() {
                 </div>
                 <div className="p-5">
                   <span className="font-mono text-[8px] uppercase tracking-[0.16em] text-muted">
-                    Noto‘g‘ri
+                    {t('arena.wrong')}
                   </span>
                   <p className="mt-2 font-display text-3xl font-semibold leading-none text-ink">
                     {stats.wrongCount}
@@ -963,7 +1014,7 @@ export default function Zakovat() {
                 </div>
                 <div className="p-5">
                   <span className="font-mono text-[8px] uppercase tracking-[0.16em] text-muted">
-                    To‘plangan XP
+                    {t('arena.earnedXp')}
                   </span>
                   <p className="mt-2 font-display text-3xl font-semibold leading-none text-ember">
                     +{stats.totalEarnedXP}
@@ -977,18 +1028,15 @@ export default function Zakovat() {
                   onClick={resumeSession}
                   className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-ember px-6 text-xs font-semibold text-ember-ink transition-all hover:-translate-y-0.5 hover:brightness-110 active:scale-[0.98] sm:w-auto"
                 >
-                  {activeCategoryId && remainingQuestions > 0 ? 'Keyingi 20 savol' : 'Davom etish'}
+                  {activeCategoryId && remainingQuestions > 0
+                    ? t('arena.next20')
+                    : t('arena.continue')}
                   <ArrowRight className="h-3.5 w-3.5" />
                 </button>
                 <button
                   type="button"
                   onClick={() => {
-                    if (
-                      activeCategoryId &&
-                      !window.confirm(
-                        "Bu fan bo‘yicha jarayon noldan boshlanadi. Davom etasizmi?"
-                      )
-                    ) {
+                    if (activeCategoryId && !window.confirm(t('arena.restartConfirm'))) {
                       return
                     }
 
@@ -996,14 +1044,14 @@ export default function Zakovat() {
                   }}
                   className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-hairline-strong px-6 text-xs font-semibold text-ink transition-colors hover:border-ember/50 hover:bg-ink/[0.04] sm:w-auto"
                 >
-                  Qayta boshlash
+                  {t('arena.restart')}
                 </button>
                 <button
                   type="button"
                   onClick={handleBackToLobby}
                   className="inline-flex h-11 w-full items-center justify-center rounded-xl px-4 text-xs font-medium text-muted transition-colors hover:text-ink sm:w-auto"
                 >
-                  Bosh ekranga qaytish
+                  {t('arena.backToLobby')}
                 </button>
               </div>
             </div>

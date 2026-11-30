@@ -3,36 +3,35 @@ import { NavLink } from 'react-router-dom'
 import { ArrowUpRight } from '../../Components/Marks.jsx'
 import Reveal from '../../Components/Reveal.jsx'
 import StudyCentersPartnerCard from '../../Components/StudyCentersPartnerCard.jsx'
+import { useLanguage } from '../../context/useLanguage.js'
 import { useFavorites } from '../../hooks/useFavorites.js'
 import { toggleFavorite } from '../../utils/favorites.js'
 import { studyCenters } from '../../data/studyCenters.js'
 
-const upcoming = [
-  {
-    index: '01',
-    title: 'Aqlli qidiruv',
-    description: "Maskanlar qo‘shilgach, yo‘nalish, tuman va format bo‘yicha qidiruv.",
-  },
-  {
-    index: '02',
-    title: 'Ochiq taqqoslash',
-    description: "Maskanlar qo‘shilgach, kurslar, narxlar va sharhlarni yonma-yon taqqoslash.",
-  },
-  {
-    index: '03',
-    title: 'Sevimlilar',
-    description: "Maskanlar qo‘shilgach, tanlanganlarini saqlash va keyin ularga oson qaytish.",
-  },
-]
+const ALL_CATEGORY = 'all'
 
 const SORT_OPTIONS = [
-  { value: 'rating', label: 'Reyting bo‘yicha' },
-  { value: 'price', label: 'Narx bo‘yicha' },
-  { value: 'name', label: 'Nom bo‘yicha' },
+  { value: 'rating', labelKey: 'catalog.sortRating' },
+  { value: 'price', labelKey: 'catalog.sortPrice' },
+  { value: 'name', labelKey: 'catalog.sortName' },
 ]
 
-function formatPrice(value) {
-  if (!value) return 'Kelishiladi'
+const UPCOMING = [
+  { id: 'search', titleKey: 'catalog.upcomingSearchTitle', descKey: 'catalog.upcomingSearchDesc' },
+  {
+    id: 'compare',
+    titleKey: 'catalog.upcomingCompareTitle',
+    descKey: 'catalog.upcomingCompareDesc',
+  },
+  {
+    id: 'favorites',
+    titleKey: 'catalog.upcomingFavoritesTitle',
+    descKey: 'catalog.upcomingFavoritesDesc',
+  },
+]
+
+function formatPrice(value, t) {
+  if (!value) return t('catalog.negotiable')
   return new Intl.NumberFormat('ru-RU').format(value)
 }
 
@@ -54,6 +53,7 @@ function HeartIcon({ filled }) {
 }
 
 function CatalogCard({ center }) {
+  const { t } = useLanguage()
   const favoriteIds = useFavorites()
   const isFavorite = favoriteIds.includes(center.id)
 
@@ -78,8 +78,8 @@ function CatalogCard({ center }) {
           aria-pressed={isFavorite}
           aria-label={
             isFavorite
-              ? `${center.name}ni sevimlilardan olib tashlash`
-              : `${center.name}ni sevimlilarga qo'shish`
+              ? t('catalog.favoriteRemove', { name: center.name })
+              : t('catalog.favoriteAdd', { name: center.name })
           }
           className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors ${
             isFavorite
@@ -111,12 +111,14 @@ function CatalogCard({ center }) {
       <div className="mt-5 flex items-end justify-between border-t border-hairline pt-4">
         <div>
           <span className="font-mono text-[8px] uppercase tracking-[0.14em] text-muted">
-            Boshlanish narxi
+            {t('catalog.priceFrom')}
           </span>
           <p className="mt-1 font-display text-xl font-semibold leading-none text-ink">
-            {formatPrice(center.priceFrom)}
+            {formatPrice(center.priceFrom, t)}
             {center.priceFrom ? (
-              <span className="ml-1 font-sans text-[10px] font-medium text-muted">so&apos;m/oy</span>
+              <span className="ml-1 font-sans text-[10px] font-medium text-muted">
+                {t('catalog.perMonth')}
+              </span>
             ) : null}
           </p>
         </div>
@@ -125,7 +127,9 @@ function CatalogCard({ center }) {
             {Number(center.rating || 0).toFixed(1)}
           </p>
           <p className="font-mono text-[8px] uppercase tracking-[0.12em] text-muted">
-            {center.reviews ? `${center.reviews} sharh` : 'reyting'}
+            {center.reviews
+              ? t('catalog.reviews', { count: center.reviews })
+              : t('catalog.ratingFallback')}
           </p>
         </div>
       </div>
@@ -134,12 +138,16 @@ function CatalogCard({ center }) {
 }
 
 export default function OquvMaskanlari() {
+  const { t } = useLanguage()
   const [query, setQuery] = useState('')
-  const [activeCategory, setActiveCategory] = useState('Barchasi')
+  const [activeCategory, setActiveCategory] = useState(ALL_CATEGORY)
   const [sortBy, setSortBy] = useState('rating')
 
   const categories = useMemo(
-    () => ['Barchasi', ...new Set(studyCenters.map((center) => center.category).filter(Boolean))],
+    () => [
+      ALL_CATEGORY,
+      ...new Set(studyCenters.map((center) => center.category).filter(Boolean)),
+    ],
     []
   )
 
@@ -148,7 +156,7 @@ export default function OquvMaskanlari() {
 
     const filtered = studyCenters.filter((center) => {
       const matchesCategory =
-        activeCategory === 'Barchasi' || center.category === activeCategory
+        activeCategory === ALL_CATEGORY || center.category === activeCategory
       const haystack = [center.name, center.district, center.category, ...(center.directions || [])]
         .filter(Boolean)
         .join(' ')
@@ -171,26 +179,26 @@ export default function OquvMaskanlari() {
       <Reveal as="header">
         <span className="inline-flex items-center gap-2 rounded-full border border-hairline bg-raised px-3 py-1.5 font-mono text-[9px] uppercase tracking-[0.18em] text-muted">
           <span className="h-1.5 w-1.5 rounded-full bg-ember" />
-          Katalog · tez orada
+          {t('catalog.badge')}
         </span>
 
         <h1 className="mt-6 font-display text-[clamp(2.8rem,6.4vw,5rem)] font-semibold leading-[0.98] tracking-[-0.05em] text-ink">
-          O‘quv <span className="text-ember">maskanlari.</span>
+          {t('catalog.title')} <span className="text-ember">{t('catalog.titleAccent')}</span>
         </h1>
 
         <p className="mt-5 max-w-xl text-sm leading-7 text-muted sm:text-base">
-          {hasCenters
-            ? "O‘quv maskanlarini qidiring, taqqoslang va sevimlilarga qo‘shing. Har bir maskan yo‘nalishi, narxi va reytingi bilan bir joyda."
-            : "O‘quv maskanlari ma’lumotlari e’lon qilishdan oldin tekshirilmoqda. Tasdiqlangan maskanlar katalogga qo‘shilgach, ular shu yerda ko‘rinadi. O‘z markazingizni qo‘shmoqchi bo‘lsangiz, ariza qoldiring."}
+          {hasCenters ? t('catalog.descriptionReady') : t('catalog.descriptionLoading')}
         </p>
 
         <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 font-mono text-[9px] uppercase tracking-[0.16em] text-muted">
           <span className="flex items-center gap-2">
             <span className="h-1.5 w-1.5 rounded-full bg-ember" />
-            Toshkent · O‘zbekiston
+            {t('catalog.location')}
           </span>
           <span>
-            {hasCenters ? `${studyCenters.length} ta maskan` : 'Katalog tez orada'}
+            {hasCenters
+              ? t('catalog.countReady', { count: studyCenters.length })
+              : t('catalog.countLoading')}
           </span>
         </div>
       </Reveal>
@@ -201,7 +209,7 @@ export default function OquvMaskanlari() {
             <section className="mt-10 rounded-2xl border border-hairline bg-raised p-2.5 sm:p-3">
               <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
                 <label className="relative flex-1">
-                  <span className="sr-only">O‘quv maskanlarini qidirish</span>
+                  <span className="sr-only">{t('catalog.searchAria')}</span>
                   <svg
                     viewBox="0 0 24 24"
                     fill="none"
@@ -219,7 +227,7 @@ export default function OquvMaskanlari() {
                     type="search"
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
-                    placeholder="Maskan, yo‘nalish yoki tuman..."
+                    placeholder={t('catalog.searchPlaceholder')}
                     className="h-11 w-full rounded-xl border border-hairline bg-paper pl-10 pr-4 text-sm text-ink outline-none transition-colors placeholder:text-muted/60 focus:border-ember focus:ring-2 focus:ring-ember/15"
                   />
                 </label>
@@ -236,12 +244,12 @@ export default function OquvMaskanlari() {
                           : 'border-hairline text-muted hover:border-hairline-strong hover:text-ink'
                       }`}
                     >
-                      {category}
+                      {category === ALL_CATEGORY ? t('catalog.all') : category}
                     </button>
                   ))}
 
                   <label className="ml-auto">
-                    <span className="sr-only">Saralash</span>
+                    <span className="sr-only">{t('catalog.sortAria')}</span>
                     <select
                       value={sortBy}
                       onChange={(event) => setSortBy(event.target.value)}
@@ -249,7 +257,7 @@ export default function OquvMaskanlari() {
                     >
                       {SORT_OPTIONS.map((option) => (
                         <option key={option.value} value={option.value}>
-                          {option.label}
+                          {t(option.labelKey)}
                         </option>
                       ))}
                     </select>
@@ -274,20 +282,20 @@ export default function OquvMaskanlari() {
                 </svg>
               </span>
               <h2 className="mt-4 font-display text-2xl font-semibold text-ink">
-                Hech narsa topilmadi.
+                {t('catalog.emptyTitle')}
               </h2>
               <p className="mt-2 max-w-sm text-sm leading-6 text-muted">
-                Qidiruv yoki filtrni o‘zgartirib qayta urinib ko‘ring.
+                {t('catalog.emptyDesc')}
               </p>
               <button
                 type="button"
                 onClick={() => {
                   setQuery('')
-                  setActiveCategory('Barchasi')
+                  setActiveCategory(ALL_CATEGORY)
                 }}
                 className="mt-6 inline-flex h-10 items-center rounded-lg border border-hairline-strong px-5 text-xs font-semibold text-ink transition-colors hover:bg-ink/[0.04]"
               >
-                Filtrlarni tozalash
+                {t('catalog.clearFilters')}
               </button>
             </section>
           )}
@@ -301,23 +309,22 @@ export default function OquvMaskanlari() {
                 <div>
                   <span className="inline-flex items-center gap-2 rounded-full border border-hairline bg-paper px-3 py-1.5 font-mono text-[9px] uppercase tracking-[0.18em] text-muted">
                     <span className="h-1.5 w-1.5 rounded-full bg-ember" />
-                    Katalog holati · tez orada
+                    {t('catalog.statusBadge')}
                   </span>
 
                   <h2 className="mt-5 font-display text-[clamp(2rem,4.6vw,3.4rem)] font-semibold leading-[1.02] tracking-[-0.045em] text-ink">
-                    Katalog tez orada <span className="text-ember">ochiladi.</span>
+                    {t('catalog.statusTitle')}{' '}
+                    <span className="text-ember">{t('catalog.statusTitleAccent')}</span>
                   </h2>
                   <p className="mt-4 max-w-md text-sm leading-7 text-muted">
-                    O‘quv maskanlari ma’lumotlari e’lon qilishdan oldin tekshirilmoqda.
-                    Tasdiqlangan maskanlar qo‘shilgach, katalog shu yerda ochiladi. Bu
-                    vaqtda zakovat arenasida bilimingizni sinab ko‘ring.
+                    {t('catalog.statusDesc')}
                   </p>
 
                   <NavLink
                     to="/zakovat"
                     className="group mt-7 inline-flex h-11 items-center gap-2.5 rounded-xl bg-ember px-5 text-sm font-semibold text-ember-ink transition-all hover:-translate-y-0.5 hover:brightness-110"
                   >
-                    Zakovat arenasi
+                    {t('catalog.enterArena')}
                     <ArrowUpRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </NavLink>
                 </div>
@@ -328,7 +335,7 @@ export default function OquvMaskanlari() {
                       <circle cx="11" cy="11" r="7" />
                       <path d="m20 20-3.5-3.5" />
                     </svg>
-                    Maskan, yo‘nalish yoki tuman...
+                    {t('catalog.searchPreview')}
                   </div>
 
                   <div className="mt-3 space-y-2">
@@ -343,7 +350,7 @@ export default function OquvMaskanlari() {
                           <span className="block h-2 w-3/5 rounded-full bg-ink/[0.07]" />
                         </div>
                         <span className="font-mono text-[8px] uppercase tracking-[0.12em] text-muted">
-                          tekshirilmoqda
+                          {t('catalog.checking')}
                         </span>
                       </div>
                     ))}
@@ -359,19 +366,19 @@ export default function OquvMaskanlari() {
 
           <section className="mt-8">
             <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-muted">
-              Rejadagi imkoniyatlar
+              {t('catalog.upcomingLabel')}
             </span>
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
-              {upcoming.map((item, index) => (
-                <Reveal key={item.index} delay={index * 70}>
+              {UPCOMING.map((item, index) => (
+                <Reveal key={item.id} delay={index * 70}>
                   <div className="h-full rounded-2xl border border-hairline bg-raised p-5 transition-colors hover:border-ember/40">
                     <span className="font-mono text-[10px] tabular-nums tracking-[0.16em] text-ember">
-                      {item.index}
+                      {String(index + 1).padStart(2, '0')}
                     </span>
                     <h3 className="mt-6 text-sm font-semibold tracking-tight text-ink">
-                      {item.title}
+                      {t(item.titleKey)}
                     </h3>
-                    <p className="mt-1.5 text-xs leading-5 text-muted">{item.description}</p>
+                    <p className="mt-1.5 text-xs leading-5 text-muted">{t(item.descKey)}</p>
                   </div>
                 </Reveal>
               ))}

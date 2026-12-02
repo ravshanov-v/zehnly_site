@@ -24,27 +24,30 @@ const AVATAR_TONES = [
 
 const MEDALS = {
   1: {
-    badge: 'border-[#F5C451]/45 bg-[#F5C451]/10 text-[#F7D774]',
-    ring: 'ring-[#F5C451]/70',
-    glow: 'from-[#F5C451] to-[#B7791F]',
+    badge:
+      'border-amber-600/30 bg-amber-400/20 text-amber-800 dark:border-[#F5C451]/45 dark:bg-[#F5C451]/10 dark:text-[#F7D774]',
+    ring: 'ring-amber-400/80 dark:ring-[#F5C451]/70',
+    glow: 'from-amber-300 to-amber-600 dark:from-[#F5C451] dark:to-[#B7791F]',
   },
   2: {
-    badge: 'border-[#C7D2E5]/40 bg-[#C7D2E5]/10 text-[#DCE6F5]',
-    ring: 'ring-[#C7D2E5]/60',
-    glow: 'from-[#C7D2E5] to-[#7C8BA3]',
+    badge:
+      'border-slate-400/40 bg-slate-400/15 text-slate-700 dark:border-[#C7D2E5]/40 dark:bg-[#C7D2E5]/10 dark:text-[#DCE6F5]',
+    ring: 'ring-slate-400/70 dark:ring-[#C7D2E5]/60',
+    glow: 'from-slate-300 to-slate-500 dark:from-[#C7D2E5] dark:to-[#7C8BA3]',
   },
   3: {
-    badge: 'border-[#D08A5A]/45 bg-[#D08A5A]/10 text-[#E8A87C]',
-    ring: 'ring-[#D08A5A]/60',
-    glow: 'from-[#D08A5A] to-[#8A4B2A]',
+    badge:
+      'border-orange-600/30 bg-orange-500/15 text-orange-800 dark:border-[#D08A5A]/45 dark:bg-[#D08A5A]/10 dark:text-[#E8A87C]',
+    ring: 'ring-orange-400/70 dark:ring-[#D08A5A]/60',
+    glow: 'from-orange-300 to-orange-700 dark:from-[#D08A5A] dark:to-[#8A4B2A]',
   },
 }
 
 const primaryActionClass =
-  'inline-flex h-10 items-center gap-2 rounded-xl bg-sky-400 px-4 text-xs font-semibold text-[#04121f] transition-colors hover:bg-sky-300'
+  'inline-flex h-10 items-center gap-2 rounded-xl bg-ember px-4 text-xs font-semibold text-ember-ink transition-all hover:-translate-y-0.5 hover:brightness-110'
 
 const secondaryActionClass =
-  'inline-flex h-10 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-4 text-xs font-semibold text-white transition-colors hover:border-sky-400/50 hover:bg-sky-400/10'
+  'inline-flex h-10 items-center gap-2 rounded-xl border border-hairline-strong bg-raised px-4 text-xs font-semibold text-ink transition-colors hover:border-ember/50 hover:bg-ember/[0.06]'
 
 function initialsOf(name) {
   const words = String(name || '')
@@ -131,7 +134,7 @@ function LeaderboardAvatar({ row, size = 'h-9 w-9', ring = '', glow = '' }) {
         />
       ) : null}
       <span
-        className={`relative flex ${size} items-center justify-center rounded-xl bg-gradient-to-br ${toneFor(row)} font-display text-[11px] font-semibold text-white shadow-[0_10px_30px_-14px_rgba(0,0,0,0.9)] ring-1 ring-white/15 ${ring}`}
+        className={`relative flex ${size} items-center justify-center rounded-xl bg-gradient-to-br ${toneFor(row)} font-display text-[11px] font-semibold text-white shadow-[0_10px_24px_-16px_rgba(15,23,42,0.55)] ring-1 dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.9)] ${ring}`}
       >
         {initialsOf(row?.name)}
       </span>
@@ -141,13 +144,13 @@ function LeaderboardAvatar({ row, size = 'h-9 w-9', ring = '', glow = '' }) {
 
 function StatCard({ label, value, accent = false }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 backdrop-blur sm:px-4 sm:py-3">
-      <span className="block font-mono text-[7px] uppercase tracking-[0.14em] text-white/40 sm:text-[8px]">
+    <div className="rounded-xl border border-hairline bg-raised/70 px-3 py-2.5 backdrop-blur sm:px-4 sm:py-3">
+      <span className="block font-mono text-[7px] uppercase tracking-[0.14em] text-muted sm:text-[8px]">
         {label}
       </span>
       <span
         className={`mt-1 block font-display text-sm font-semibold leading-none tabular-nums sm:text-lg ${
-          accent ? 'text-sky-300' : 'text-white'
+          accent ? 'text-ember' : 'text-ink'
         }`}
       >
         {value}
@@ -169,13 +172,13 @@ function PodiumCard({ row, isCurrent, t, formatNumber }) {
         xp: formatNumber(row.xp),
       })}
       className={[
-        'leaderboard-card relative flex flex-col items-center rounded-2xl border border-white/10 px-2 py-4 text-center sm:px-4 sm:py-6',
+        'leaderboard-card relative flex flex-col items-center rounded-2xl border border-hairline px-2 py-4 text-center sm:px-4 sm:py-6',
         isFirst ? 'leaderboard-podium-first sm:-translate-y-3 sm:py-8' : '',
-        isCurrent ? 'ring-1 ring-sky-400/70' : '',
+        isCurrent ? 'ring-1 ring-ember/60' : '',
       ].join(' ')}
     >
       {isFirst ? (
-        <CrownIcon className="mb-1.5 h-5 w-5 text-[#F5C451] drop-shadow-[0_0_10px_rgba(245,196,81,0.55)]" />
+        <CrownIcon className="mb-1.5 h-5 w-5 text-amber-500 drop-shadow-[0_0_10px_rgba(245,196,81,0.45)] dark:text-[#F5C451] dark:drop-shadow-[0_0_10px_rgba(245,196,81,0.55)]" />
       ) : null}
 
       <span
@@ -195,23 +198,23 @@ function PodiumCard({ row, isCurrent, t, formatNumber }) {
 
       <p
         title={name}
-        className="mt-3 line-clamp-2 min-h-[2.4rem] max-w-full text-[11px] font-semibold leading-tight text-white sm:text-sm"
+        className="mt-3 line-clamp-2 min-h-[2.4rem] max-w-full text-[11px] font-semibold leading-tight text-ink sm:text-sm"
       >
         {name}
       </p>
 
       {isCurrent ? (
-        <span className="mt-1.5 rounded-full bg-sky-400/15 px-2 py-0.5 font-mono text-[7px] uppercase tracking-[0.12em] text-sky-300">
+        <span className="mt-1.5 rounded-full bg-ember/15 px-2 py-0.5 font-mono text-[7px] uppercase tracking-[0.12em] text-ember">
           {t('leaderboard.you')}
         </span>
       ) : null}
 
-      <span className="mt-2 inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-sky-300 sm:text-sm">
+      <span className="mt-2 inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-ember sm:text-sm">
         <BoltIcon className="h-3 w-3" />
         {formatNumber(row.xp)}
       </span>
 
-      <p className="mt-1 font-mono text-[7px] uppercase tracking-[0.06em] text-white/40 sm:text-[8px]">
+      <p className="mt-1 font-mono text-[7px] uppercase tracking-[0.06em] text-muted sm:text-[8px]">
         {t('leaderboard.testsValue', { count: formatNumber(row.tests) })} ·{' '}
         {accuracyText(row)}
       </p>
@@ -275,11 +278,11 @@ function LeaderboardRow({ row, isCurrent, t, formatNumber }) {
       className={[
         'group grid grid-cols-[2rem_2.25rem_minmax(0,1fr)_auto] items-center gap-2.5 rounded-xl border px-2.5 py-2.5 transition-colors sm:grid-cols-[3rem_2.5rem_minmax(0,1fr)_6.5rem_5rem_5rem] sm:gap-4 sm:px-4',
         isCurrent
-          ? 'border-sky-400/50 bg-sky-400/[0.08] shadow-[0_0_40px_-22px_rgba(56,189,248,0.8)]'
-          : 'border-white/[0.07] bg-white/[0.025] hover:border-white/15 hover:bg-white/[0.05]',
+          ? 'border-ember/40 bg-ember/[0.06] shadow-[0_0_40px_-22px_var(--glow)]'
+          : 'border-hairline bg-raised/60 hover:border-hairline-strong hover:bg-elevated',
       ].join(' ')}
     >
-      <span className="font-mono text-[11px] font-semibold tabular-nums text-white/45">
+      <span className="font-mono text-[11px] font-semibold tabular-nums text-muted">
         {row.rank ? String(row.rank).padStart(2, '0') : '—'}
       </span>
 
@@ -287,31 +290,31 @@ function LeaderboardRow({ row, isCurrent, t, formatNumber }) {
 
       <div className="min-w-0">
         <div className="flex items-center gap-2">
-          <p title={name} className="truncate text-[12px] font-semibold text-white sm:text-sm">
+          <p title={name} className="truncate text-[12px] font-semibold text-ink sm:text-sm">
             {name}
           </p>
           {isCurrent ? (
-            <span className="shrink-0 rounded-full bg-sky-400/15 px-1.5 py-0.5 font-mono text-[7px] uppercase tracking-[0.1em] text-sky-300">
+            <span className="shrink-0 rounded-full bg-ember/15 px-1.5 py-0.5 font-mono text-[7px] uppercase tracking-[0.1em] text-ember">
               {t('leaderboard.you')}
             </span>
           ) : null}
         </div>
-        <p className="mt-0.5 font-mono text-[8px] uppercase tracking-[0.06em] text-white/35 sm:hidden">
+        <p className="mt-0.5 font-mono text-[8px] uppercase tracking-[0.06em] text-muted sm:hidden">
           {t('leaderboard.testsValue', { count: formatNumber(row.tests) })} ·{' '}
           {accuracyText(row)}
         </p>
       </div>
 
-      <span className="flex items-center justify-end gap-1 font-mono text-[11px] font-semibold text-sky-300 sm:justify-start sm:text-xs">
+      <span className="flex items-center justify-end gap-1 font-mono text-[11px] font-semibold text-ember sm:justify-start sm:text-xs">
         <BoltIcon className="h-3 w-3" />
         {formatNumber(row.xp)}
       </span>
 
-      <span className="hidden font-mono text-[11px] tabular-nums text-white/55 sm:block">
+      <span className="hidden font-mono text-[11px] tabular-nums text-muted sm:block">
         {formatNumber(row.tests)}
       </span>
 
-      <span className="hidden font-mono text-[11px] tabular-nums text-white/55 sm:block">
+      <span className="hidden font-mono text-[11px] tabular-nums text-muted sm:block">
         {accuracyText(row)}
       </span>
     </li>
@@ -324,14 +327,14 @@ function PodiumSkeleton() {
       {[0, 1, 2].map((item) => (
         <div
           key={item}
-          className={`leaderboard-card animate-pulse rounded-2xl border border-white/10 px-2 py-4 sm:px-4 sm:py-6 ${
+          className={`leaderboard-card animate-pulse rounded-2xl border border-hairline px-2 py-4 sm:px-4 sm:py-6 ${
             item === 1 ? 'sm:-translate-y-3 sm:py-8' : ''
           }`}
         >
-          <div className="mx-auto h-6 w-10 rounded-md bg-white/10" />
-          <div className="mx-auto mt-4 h-12 w-12 rounded-xl bg-white/10 sm:h-16 sm:w-16" />
-          <div className="mx-auto mt-3 h-3 w-20 rounded bg-white/10" />
-          <div className="mx-auto mt-2 h-3 w-12 rounded bg-white/10" />
+          <div className="mx-auto h-6 w-10 rounded-md bg-ink/10" />
+          <div className="mx-auto mt-4 h-12 w-12 rounded-xl bg-ink/10 sm:h-16 sm:w-16" />
+          <div className="mx-auto mt-3 h-3 w-20 rounded bg-ink/10" />
+          <div className="mx-auto mt-2 h-3 w-12 rounded bg-ink/10" />
         </div>
       ))}
     </div>
@@ -344,14 +347,14 @@ function ListSkeleton() {
       {Array.from({ length: 8 }).map((_, index) => (
         <div
           key={index}
-          className="grid grid-cols-[2rem_2.25rem_minmax(0,1fr)_auto] items-center gap-2.5 rounded-xl border border-white/[0.06] bg-white/[0.02] px-2.5 py-2.5 sm:grid-cols-[3rem_2.5rem_minmax(0,1fr)_6.5rem_5rem_5rem] sm:gap-4 sm:px-4"
+          className="grid grid-cols-[2rem_2.25rem_minmax(0,1fr)_auto] items-center gap-2.5 rounded-xl border border-hairline bg-raised/40 px-2.5 py-2.5 sm:grid-cols-[3rem_2.5rem_minmax(0,1fr)_6.5rem_5rem_5rem] sm:gap-4 sm:px-4"
         >
-          <span className="h-3 w-5 animate-pulse rounded bg-white/10" />
-          <span className="h-8 w-8 animate-pulse rounded-xl bg-white/10 sm:h-9 sm:w-9" />
-          <span className="h-3 w-32 animate-pulse rounded bg-white/10" />
-          <span className="h-3 w-12 animate-pulse rounded bg-white/10" />
-          <span className="hidden h-3 w-10 animate-pulse rounded bg-white/10 sm:block" />
-          <span className="hidden h-3 w-10 animate-pulse rounded bg-white/10 sm:block" />
+          <span className="h-3 w-5 animate-pulse rounded bg-ink/10" />
+          <span className="h-8 w-8 animate-pulse rounded-xl bg-ink/10 sm:h-9 sm:w-9" />
+          <span className="h-3 w-32 animate-pulse rounded bg-ink/10" />
+          <span className="h-3 w-12 animate-pulse rounded bg-ink/10" />
+          <span className="hidden h-3 w-10 animate-pulse rounded bg-ink/10 sm:block" />
+          <span className="hidden h-3 w-10 animate-pulse rounded bg-ink/10 sm:block" />
         </div>
       ))}
     </div>
@@ -360,14 +363,14 @@ function ListSkeleton() {
 
 function StatusPanel({ icon, title, description, action }) {
   return (
-    <div className="mt-10 flex flex-col items-center rounded-2xl border border-dashed border-white/15 bg-white/[0.03] px-5 py-12 text-center sm:px-8">
-      <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] text-sky-300">
+    <div className="mt-10 flex flex-col items-center rounded-2xl border border-dashed border-hairline-strong bg-raised/60 px-5 py-12 text-center sm:px-8">
+      <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-hairline bg-raised text-ember">
         {icon}
       </span>
-      <h2 className="mt-4 font-display text-xl font-semibold tracking-tight text-white sm:text-2xl">
+      <h2 className="mt-4 font-display text-xl font-semibold tracking-tight text-ink sm:text-2xl">
         {title}
       </h2>
-      <p className="mt-2 max-w-md text-sm leading-6 text-white/45">{description}</p>
+      <p className="mt-2 max-w-md text-sm leading-6 text-muted">{description}</p>
       {action ? <div className="mt-6">{action}</div> : null}
     </div>
   )
@@ -375,8 +378,8 @@ function StatusPanel({ icon, title, description, action }) {
 
 function Hint({ children, action }) {
   return (
-    <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4 sm:flex-row sm:items-center sm:justify-between">
-      <p className="text-sm leading-6 text-white/60">{children}</p>
+    <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-hairline bg-raised/60 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <p className="text-sm leading-6 text-muted">{children}</p>
       {action}
     </div>
   )
@@ -418,15 +421,15 @@ export default function Reyting() {
 
       <section
         aria-busy={isLoading || undefined}
-        className="leaderboard-stage relative overflow-hidden rounded-[1.75rem] border border-white/10 px-4 py-8 text-white shadow-[0_40px_120px_-60px_rgba(0,0,0,0.9)] sm:rounded-[2rem] sm:px-8 sm:py-12"
+        className="leaderboard-stage relative overflow-hidden rounded-[1.75rem] border border-hairline px-4 py-8 text-ink sm:rounded-[2rem] sm:px-8 sm:py-12"
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-sky-400/10 blur-3xl"
+          className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-cobalt/10 blur-3xl"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-32 -left-24 h-80 w-80 rounded-full bg-indigo-500/10 blur-3xl"
+          className="pointer-events-none absolute -bottom-32 -left-24 h-80 w-80 rounded-full bg-ember/10 blur-3xl"
         />
 
         <div className="relative z-10">
@@ -435,20 +438,20 @@ export default function Reyting() {
             className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between"
           >
             <div>
-              <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 font-mono text-[8px] uppercase tracking-[0.18em] text-white/55 backdrop-blur">
+              <span className="inline-flex items-center gap-2 rounded-full border border-hairline bg-raised/70 px-3 py-1.5 font-mono text-[8px] uppercase tracking-[0.18em] text-muted backdrop-blur">
                 <span className="relative flex h-1.5 w-1.5">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-sky-400/70" />
-                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-sky-400" />
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-ember/70" />
+                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-ember" />
                 </span>
                 {t('leaderboard.badge')}
               </span>
 
-              <h1 className="mt-5 font-display text-[clamp(2.6rem,6vw,4.8rem)] font-semibold leading-[0.96] tracking-[-0.05em] text-white">
+              <h1 className="mt-5 font-display text-[clamp(2.6rem,6vw,4.8rem)] font-semibold leading-[0.96] tracking-[-0.05em] text-ink">
                 {t('leaderboard.title')}{' '}
-                <span className="text-sky-300">{t('leaderboard.titleAccent')}</span>
+                <span className="text-ember">{t('leaderboard.titleAccent')}</span>
               </h1>
 
-              <p className="mt-4 max-w-xl text-pretty text-sm leading-7 text-white/55 sm:text-[15px]">
+              <p className="mt-4 max-w-xl text-pretty text-sm leading-7 text-muted sm:text-[15px]">
                 {t('leaderboard.description')}
               </p>
             </div>
@@ -531,16 +534,16 @@ export default function Reyting() {
                   <div>
                     <h2
                       id="leaderboard-podium-title"
-                      className="font-display text-lg font-semibold tracking-tight text-white sm:text-xl"
+                      className="font-display text-lg font-semibold tracking-tight text-ink sm:text-xl"
                     >
                       {t('leaderboard.podium')}
                     </h2>
-                    <p className="mt-1 font-mono text-[8px] uppercase tracking-[0.16em] text-white/35 sm:text-[9px]">
+                    <p className="mt-1 font-mono text-[8px] uppercase tracking-[0.16em] text-muted/70 sm:text-[9px]">
                       {t('leaderboard.listDesc')}
                     </p>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 font-mono text-[8px] uppercase tracking-[0.14em] text-sky-300/80">
-                    <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[8px] uppercase tracking-[0.14em] text-ember/80">
+                    <span className="h-1.5 w-1.5 rounded-full bg-ember" />
                     {t('leaderboard.live')}
                   </span>
                 </div>
@@ -559,22 +562,22 @@ export default function Reyting() {
                     <div>
                       <h2
                         id="leaderboard-list-title"
-                        className="font-display text-lg font-semibold tracking-tight text-white sm:text-xl"
+                        className="font-display text-lg font-semibold tracking-tight text-ink sm:text-xl"
                       >
                         {t('leaderboard.listTitle')}
                       </h2>
-                      <p className="mt-1 font-mono text-[8px] uppercase tracking-[0.16em] text-white/35 sm:text-[9px]">
+                      <p className="mt-1 font-mono text-[8px] uppercase tracking-[0.16em] text-muted/70 sm:text-[9px]">
                         {t('leaderboard.participants', {
                           count: formatNumber(totalRanked),
                         })}
                       </p>
                     </div>
-                    <span className="hidden font-mono text-[8px] uppercase tracking-[0.14em] text-white/35 sm:block">
+                    <span className="hidden font-mono text-[8px] uppercase tracking-[0.14em] text-muted/70 sm:block">
                       {t('leaderboard.listDesc')}
                     </span>
                   </div>
 
-                  <div className="mt-4 hidden grid-cols-[3rem_2.5rem_minmax(0,1fr)_6.5rem_5rem_5rem] gap-4 px-4 font-mono text-[8px] uppercase tracking-[0.16em] text-white/30 sm:grid">
+                  <div className="mt-4 hidden grid-cols-[3rem_2.5rem_minmax(0,1fr)_6.5rem_5rem_5rem] gap-4 px-4 font-mono text-[8px] uppercase tracking-[0.16em] text-muted/70 sm:grid">
                     <span>{t('leaderboard.rank')}</span>
                     <span aria-hidden="true" />
                     <span>{t('leaderboard.player')}</span>
@@ -602,17 +605,17 @@ export default function Reyting() {
 
               {current && !current.inTop ? (
                 <section
-                  className="mt-6 rounded-2xl border border-sky-400/25 bg-sky-400/[0.05] p-3 sm:p-4"
+                  className="mt-6 rounded-2xl border border-ember/25 bg-ember/[0.05] p-3 sm:p-4"
                   aria-labelledby="leaderboard-your-rank-title"
                 >
                   <div className="mb-2 flex items-center justify-between gap-2 px-1">
                     <h2
                       id="leaderboard-your-rank-title"
-                      className="font-mono text-[8px] uppercase tracking-[0.16em] text-sky-300"
+                      className="font-mono text-[8px] uppercase tracking-[0.16em] text-ember"
                     >
                       {t('leaderboard.yourRank')}
                     </h2>
-                    <span className="font-mono text-[8px] uppercase tracking-[0.12em] text-white/35">
+                    <span className="font-mono text-[8px] uppercase tracking-[0.12em] text-muted">
                       {t('leaderboard.outsideTop50')}
                     </span>
                   </div>
@@ -653,7 +656,7 @@ export default function Reyting() {
                     </Link>
                   }
                 >
-                  <span className="font-semibold text-white">
+                  <span className="font-semibold text-ink">
                     {t('leaderboard.notRanked')}.
                   </span>{' '}
                   {t('leaderboard.notRankedDesc')}

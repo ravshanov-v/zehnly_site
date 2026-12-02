@@ -97,7 +97,7 @@ async function fetchRankedCount() {
   return error ? null : count || 0
 }
 
-async function fetchRank(userId, xp) {
+async function fetchRank(userId, xp, updatedAt) {
   const { data, error } = await supabase.rpc('get_profile_rank', {
     p_user_id: userId,
   })
@@ -107,16 +107,30 @@ async function fetchRank(userId, xp) {
     if (Number.isFinite(rank) && rank > 0) return rank
   }
 
-  const fallback = await supabase
-    .from('profiles')
-    .select('id', { count: 'exact', head: true })
-    .gt('xp', xp)
+  const [higher, earlierTie] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select('id', { count: 'exact', head: true })
+      .gt('xp', xp),
+    updatedAt
+      ? supabase
+          .from('profiles')
+          .select('id', { count: 'exact', head: true })
+          .eq('xp', xp)
+          .lt('updated_at', updatedAt)
+      : Promise.resolve({ count: 0, error: null }),
+  ])
 
-  const count = fallback.count
+  if (
+    higher.error ||
+    earlierTie.error ||
+    higher.count === null ||
+    higher.count === undefined
+  ) {
+    return null
+  }
 
-  if (fallback.error || count === null || count === undefined) return null
-
-  return Number(count) + 1
+  return Number(higher.count) + Number(earlierTie.count || 0) + 1
 }
 
 export function useLeaderboard() {
@@ -175,7 +189,9 @@ export function useLeaderboard() {
           if (cancelled) return
 
           if (!own.error && own.data && Number(own.data.xp) > 0) {
-            const rank = await withTimeout(fetchRank(session.id, Number(own.data.xp)))
+            const rank = await withTimeout(
+              fetchRank(session.id, Number(own.data.xp), own.data.updated_at)
+            )
             if (cancelled) return
             current = { ...normalizeRow(own.data, rank), inTop: false }
           }
@@ -209,9 +225,12 @@ export function useLeaderboard() {
   }, [session?.id, version, online])
 
   const status = !isSupabaseEnabled ? 'unconfigured' : !online ? 'offline' : state.status
+  const current =
+    state.current && session?.id && state.current.id === session.id ? state.current : null
 
   return {
     ...state,
+    current,
     status,
     online,
     isGuest: !session,

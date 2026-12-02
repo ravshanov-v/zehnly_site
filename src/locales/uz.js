@@ -529,7 +529,7 @@ export default {
       'Fan kartasini bosib, o‘sha yo‘nalishdan tasodifiy savol bilan arenaga kiring.',
     subjectGroupCount: '{count} ta fan',
     completedCount: '{count} savol · yakunlangan',
-    progressCount: '{cursor} / {total} savol',
+    progressPercent: '{percent}% ishlangan',
     questionCount: '{count} savol',
     personalRecord: 'Shaxsiy rekord',
     accuracy: 'aniqlik',
@@ -546,7 +546,7 @@ export default {
     setOf: 'to‘plam',
     finish: 'Yakunlash',
     correct: 'To‘g‘ri',
-    correctBanner: 'To‘g‘ri javob! +{xp} XP hisobingizga qo‘shildi.',
+    correctBanner: 'To‘g‘ri javob! +{xp} XP',
     timeoutBanner: 'Vaqt tugadi.',
     wrongBanner: 'Afsuski, javob xato.',
     correctAnswer: 'To‘g‘ri javob:',
@@ -566,7 +566,7 @@ export default {
     summaryBadge: '{title} · Yakunlandi',
     summaryTitle: 'Sessiya yakunlandi.',
     totalAnswered: 'Jami ishlangan savollar — {count} ta',
-    progressLabel: 'Jarayon — {cursor} / {total}',
+    progressLabel: 'Jarayon — {percent}%',
     wrong: 'Noto‘g‘ri',
     earnedXp: 'To‘plangan XP',
     next20: 'Keyingi 20 savol',
@@ -662,6 +662,7 @@ export default {
   common: {
     loading: 'Yuklanmoqda…',
     skipToContent: 'Asosiy kontentga o‘tish',
+    close: 'Yopish',
   },
   meta: {
     home: {

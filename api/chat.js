@@ -600,6 +600,14 @@ function finalErrorPayload(failure, retryAfter = 0) {
     }
   }
 
+  if (retryAfter > 0) {
+    return {
+      status: 429,
+      retryAfter,
+      error: `So‘rovlar limiti tugadi. Taxminan ${retryAfter} soniyadan so‘ng qayta urinib ko‘ring.`,
+    }
+  }
+
   if (failure.kind === 'model-missing') {
     return {
       status: 502,

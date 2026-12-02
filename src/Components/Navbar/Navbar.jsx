@@ -9,15 +9,12 @@ import { useQuizHistory } from '../../hooks/useQuizHistory.js'
 import { useProfile } from '../../hooks/useProfile.js'
 import { useFavorites } from '../../hooks/useFavorites.js'
 import { logoutUser } from '../../utils/authStore.js'
-import { syncGuestStatsToProfile } from '../../utils/profileStore.js'
-import { useToast } from '../../context/useToast.js'
 import {
-  formatRecordDate,
-  mergeGuestHistory,
-  RELATIVE_DATE_LOCALES,
-} from '../../utils/quizHistory.js'
-import { mergeGuestFavorites } from '../../utils/favorites.js'
-import { mergeGuestProgress } from '../../utils/quizProgress.js'
+  mergeGuestDataForSession,
+  mergeStatsWithProfile,
+} from '../../utils/profileStore.js'
+import { useToast } from '../../context/useToast.js'
+import { formatRecordDate, RELATIVE_DATE_LOCALES } from '../../utils/quizHistory.js'
 import { getNavLabel } from '../../utils/navLabels.js'
 import { getCategoryTitle } from '../../utils/categoryTitles.js'
 import { studyCenters } from '../../data/studyCenters.js'
@@ -35,6 +32,13 @@ import { ArrowUpRight } from '../Marks.jsx'
 
 const navLinkBase =
   'flex items-center rounded-lg px-3.5 py-2 text-[13px] font-medium transition-colors duration-150'
+
+const NUMBER_LOCALES = {
+  uz: 'uz-UZ',
+  en: 'en-US',
+  ru: 'ru-RU',
+  de: 'de-DE',
+}
 
 export default function Navbar() {
   const { theme, toggleTheme } = useTheme()
@@ -56,8 +60,10 @@ export default function Navbar() {
 
   const displayName = (session?.name || session?.email?.split('@')[0] || '').trim()
   const avatarUrl = session?.avatarUrl || ''
-  const liveXp = session ? profile?.xp ?? stats.xp : stats.xp
-  const xpLabel = new Intl.NumberFormat('uz-UZ').format(Math.max(liveXp || 0, 0))
+  const displayStats = session ? mergeStatsWithProfile(stats, profile) : stats
+  const xpLabel = new Intl.NumberFormat(`${NUMBER_LOCALES[language] || 'ru-RU'}`).format(
+    Math.max(displayStats.xp || 0, 0)
+  )
 
   const dateLocale = RELATIVE_DATE_LOCALES[language] ?? RELATIVE_DATE_LOCALES.uz
   const historyLogs = records.map((record) => ({
@@ -73,10 +79,8 @@ export default function Navbar() {
 
   useEffect(() => {
     if (!session?.email) return
-    syncGuestStatsToProfile()
-    mergeGuestHistory(session.email)
-    mergeGuestFavorites(session.email)
-    mergeGuestProgress()
+
+    mergeGuestDataForSession(session.email).catch(() => {})
   }, [session?.email, session?.id])
 
   useEffect(() => {
@@ -322,7 +326,7 @@ export default function Navbar() {
               </div>
             ) : (
               <div className="flex items-center gap-2">
-                {stats.xp > 0 && (
+                {displayStats.xp > 0 && (
                   <span
                     title={`${xpLabel} XP · ${t('navbar.guest')}`}
                     className="hidden h-9 items-center gap-1 rounded-lg border border-ember/20 bg-ember/[0.07] px-2 font-mono text-[10px] font-semibold tabular-nums text-ember sm:flex"
@@ -504,7 +508,7 @@ export default function Navbar() {
         onLogout={handleLogout}
       >
         {profilTab === 'malumotlarim' && <Malumotlarim user={session} />}
-        {profilTab === 'statistika' && <Statistika statsData={stats} />}
+        {profilTab === 'statistika' && <Statistika statsData={displayStats} />}
         {profilTab === 'sevimlilar' && <Sevimlilarim items={favoriteItems} />}
         {profilTab === 'xatlar' && <Xatlar records={records} />}
         {profilTab === 'tarix' && <Tarix logs={historyLogs} />}

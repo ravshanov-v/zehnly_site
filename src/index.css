@@ -26,6 +26,24 @@
   --card-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 18px 44px -30px rgb(15 23 42 / 0.2);
   --card-shadow-hover: 0 1px 2px rgb(15 23 42 / 0.05), 0 26px 60px -34px rgb(15 23 42 / 0.28);
   --glow: rgb(99 102 241 / 0.24);
+
+  --board-bg: #eef4fb;
+  --board-glow-1: rgb(56 189 248 / 0.16);
+  --board-glow-2: rgb(99 102 241 / 0.12);
+  --board-glow-3: rgb(14 165 233 / 0.07);
+  --board-grid: rgb(15 23 42 / 0.05);
+  --board-shadow: 0 40px 110px -70px rgb(15 23 42 / 0.45);
+  --board-card-bg: rgb(255 255 255 / 0.72);
+  --board-card-top: rgb(255 255 255 / 0.95);
+  --board-card-bottom: rgb(255 255 255 / 0.45);
+  --board-card-inset: 0 1px 0 rgb(255 255 255 / 0.9) inset;
+  --board-card-shadow: 0 24px 60px -36px rgb(15 23 42 / 0.3);
+  --board-first-glow: rgb(245 196 81 / 0.28);
+  --board-first-top: rgb(255 255 255 / 0.98);
+  --board-first-bottom: rgb(255 255 255 / 0.6);
+  --board-first-shadow:
+    0 1px 0 rgb(255 255 255 / 0.9) inset,
+    0 30px 80px -36px rgb(180 120 20 / 0.4);
 }
 
 .dark {
@@ -53,6 +71,24 @@
   --card-shadow-hover:
     0 1px 0 rgb(255 255 255 / 0.05) inset, 0 30px 80px -42px rgb(0 0 0 / 1);
   --glow: rgb(56 189 248 / 0.26);
+
+  --board-bg: #070d1a;
+  --board-glow-1: rgb(56 189 248 / 0.16);
+  --board-glow-2: rgb(99 102 241 / 0.14);
+  --board-glow-3: rgb(56 189 248 / 0.08);
+  --board-grid: rgb(255 255 255 / 0.035);
+  --board-shadow: 0 40px 120px -60px rgb(0 0 0 / 0.9);
+  --board-card-bg: transparent;
+  --board-card-top: rgb(255 255 255 / 0.07);
+  --board-card-bottom: rgb(255 255 255 / 0.02);
+  --board-card-inset: 0 1px 0 rgb(255 255 255 / 0.07) inset;
+  --board-card-shadow: 0 24px 60px -32px rgb(0 0 0 / 0.9);
+  --board-first-glow: rgb(245 196 81 / 0.18);
+  --board-first-top: rgb(255 255 255 / 0.1);
+  --board-first-bottom: rgb(255 255 255 / 0.03);
+  --board-first-shadow:
+    0 1px 0 rgb(255 255 255 / 0.12) inset,
+    0 30px 90px -40px rgb(245 196 81 / 0.38);
 }
 
 @theme {
@@ -249,11 +285,12 @@ body::before {
 /* ---------- leaderboard stage ---------- */
 
 .leaderboard-stage {
-  background-color: #070d1a;
+  background-color: var(--board-bg);
   background-image:
-    radial-gradient(ellipse 70% 55% at 50% -10%, rgb(56 189 248 / 0.16), transparent 65%),
-    radial-gradient(ellipse 45% 40% at 100% 18%, rgb(99 102 241 / 0.14), transparent 70%),
-    radial-gradient(ellipse 50% 45% at 0% 60%, rgb(56 189 248 / 0.08), transparent 72%);
+    radial-gradient(ellipse 70% 55% at 50% -10%, var(--board-glow-1), transparent 65%),
+    radial-gradient(ellipse 45% 40% at 100% 18%, var(--board-glow-2), transparent 70%),
+    radial-gradient(ellipse 50% 45% at 0% 60%, var(--board-glow-3), transparent 72%);
+  box-shadow: var(--board-shadow);
 }
 
 .leaderboard-stage::before {
@@ -262,32 +299,29 @@ body::before {
   inset: 0;
   pointer-events: none;
   background-image:
-    linear-gradient(rgb(255 255 255 / 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+    linear-gradient(var(--board-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--board-grid) 1px, transparent 1px);
   background-size: 48px 48px;
   -webkit-mask-image: radial-gradient(ellipse 82% 62% at 50% 0%, black 0%, transparent 82%);
   mask-image: radial-gradient(ellipse 82% 62% at 50% 0%, black 0%, transparent 82%);
 }
 
 .leaderboard-card {
+  background-color: var(--board-card-bg);
   background-image: linear-gradient(
     160deg,
-    rgb(255 255 255 / 0.07),
-    rgb(255 255 255 / 0.02) 46%,
+    var(--board-card-top),
+    var(--board-card-bottom) 46%,
     transparent
   );
-  box-shadow:
-    0 1px 0 rgb(255 255 255 / 0.07) inset,
-    0 24px 60px -32px rgb(0 0 0 / 0.9);
+  box-shadow: var(--board-card-inset), var(--board-card-shadow);
 }
 
 .leaderboard-podium-first {
   background-image:
-    radial-gradient(circle at 50% 0%, rgb(245 196 81 / 0.18), transparent 62%),
-    linear-gradient(160deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.03) 46%, transparent);
-  box-shadow:
-    0 1px 0 rgb(255 255 255 / 0.12) inset,
-    0 30px 90px -40px rgb(245 196 81 / 0.38);
+    radial-gradient(circle at 50% 0%, var(--board-first-glow), transparent 62%),
+    linear-gradient(160deg, var(--board-first-top), var(--board-first-bottom) 46%, transparent);
+  box-shadow: var(--board-first-shadow);
 }
 
 .leaderboard-podium-3d {

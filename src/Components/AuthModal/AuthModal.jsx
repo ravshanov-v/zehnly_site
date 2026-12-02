@@ -9,10 +9,8 @@ import {
   registerUser,
   resetPassword,
 } from '../../utils/authStore.js'
-import { mergeGuestFavorites } from '../../utils/favorites.js'
-import { mergeGuestHistory } from '../../utils/quizHistory.js'
 import { trapTabKey } from '../../utils/focusTrap.js'
-import { syncGuestStatsToProfile } from '../../utils/profileStore.js'
+import { mergeGuestDataForSession } from '../../utils/profileStore.js'
 import { useToast } from '../../context/useToast.js'
 import { useLanguage } from '../../context/useLanguage.js'
 import {
@@ -430,9 +428,7 @@ export default function AuthModal({ onClose }) {
         return
       }
 
-      syncGuestStatsToProfile()
-      mergeGuestHistory(email)
-      mergeGuestFavorites(email)
+      mergeGuestDataForSession(email).catch(() => {})
 
       const displayName = (result.user?.name || email).trim()
 
@@ -666,12 +662,12 @@ export default function AuthModal({ onClose }) {
             <button
               type="button"
               role="tab"
-              aria-selected={!isRegister}
+              aria-selected={isLogin}
               disabled={pending}
               onClick={() => {
                 if (!isLogin) goToLogin()
               }}
-              className={tabClass(!isRegister)}
+              className={tabClass(isLogin)}
             >
               {t('auth.loginTab')}
             </button>

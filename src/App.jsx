@@ -9,12 +9,13 @@ import Footer from './Components/Footer/Footer.jsx';
 import NotFound from './Pages/NotFound/NotFound.jsx';
 import routes from './routes.jsx';
 import { categoryMeta, totalQuestions } from './Pages/Zakovat/Categories/meta.js';
+import { formatQuestionTotal } from './utils/questionCount.js';
 
 const layoutRoutes = routes.filter((route) => !route.standalone);
 const standaloneRoutes = routes.filter((route) => route.standalone);
 
 const SITE_URL = 'https://kredorium.uz';
-const formattedTotalQuestions = totalQuestions.toLocaleString('ru-RU');
+const formattedTotalQuestions = formatQuestionTotal(totalQuestions);
 
 const PAGE_META_KEYS = {
   '/': { title: 'meta.home.title', description: 'meta.home.description' },

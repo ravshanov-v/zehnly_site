@@ -13,6 +13,9 @@ let activeRaw = null
 let activeValue = []
 let remoteUserId = null
 let remoteGeneration = 0
+let remoteMutations = 0
+
+const inFlightWrites = new Map()
 
 function emit() {
   listeners.forEach((listener) => listener())
@@ -162,6 +165,11 @@ export function loadFavorites() {
 
 async function loadRemoteFavorites(userId, generation = remoteGeneration) {
   await flushPending(userId)
+  await inFlightWrites.get(userId)
+
+  if (generation !== remoteGeneration || remoteUserId !== userId) return activeValue
+
+  const mutationsAtStart = remoteMutations
 
   const { data, error } = await supabase
     .from('favorites')
@@ -171,6 +179,7 @@ async function loadRemoteFavorites(userId, generation = remoteGeneration) {
     .limit(MAX_FAVORITES)
 
   if (generation !== remoteGeneration || remoteUserId !== userId) return activeValue
+  if (mutationsAtStart !== remoteMutations) return activeValue
 
   if (error) {
     console.warn('favorites yuklanmadi:', error.message)
@@ -218,6 +227,7 @@ export function toggleFavorite(id) {
     emit()
 
     const op = wasFavorite ? 'remove' : 'add'
+    remoteMutations += 1
 
     const persist = async () => {
       const request = wasFavorite
@@ -229,15 +239,21 @@ export function toggleFavorite(id) {
               { onConflict: 'user_id,center_id', ignoreDuplicates: true }
             )
 
-      const { error } = await request
+      try {
+        const { error } = await request
 
-      if (error) {
-        console.warn('favorites saqlanmadi:', error.message)
+        if (error) throw new Error(error.message)
+      } catch (error) {
+        console.warn('favorites saqlanmadi:', error?.message)
         enqueuePending(userId, { op, centerId: id })
       }
     }
 
-    persist()
+    const promise = persist()
+    inFlightWrites.set(userId, promise)
+    promise.then(() => {
+      if (inFlightWrites.get(userId) === promise) inFlightWrites.delete(userId)
+    })
 
     return next.includes(id)
   }

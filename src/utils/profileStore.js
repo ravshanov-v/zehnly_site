@@ -1,5 +1,8 @@
 import { getSession, subscribe as subscribeSession } from './authStore.js'
 import { isSupabaseEnabled, supabase } from '../lib/supabase.js'
+import { mergeGuestHistory } from './quizHistory.js'
+import { mergeGuestFavorites } from './favorites.js'
+import { mergeGuestProgress } from './quizProgress.js'
 
 const GUEST_HISTORY_KEY = 'kredorium_quiz_history'
 const GUEST_SYNC_PREFIX = 'kredorium_guest_xp_synced:'
@@ -54,6 +57,28 @@ function normalizeRow(row) {
     tests_completed: Number(row.tests_completed) || 0,
     correct_answers: Number(row.correct_answers) || 0,
     total_answers: Number(row.total_answers) || 0,
+  }
+}
+
+export function mergeStatsWithProfile(stats, profile) {
+  if (!profile) return stats
+
+  const totalAnswered = Math.max(0, Math.round(Number(profile.total_answers) || 0))
+  const correctAnswers = Math.min(
+    Math.max(0, Math.round(Number(profile.correct_answers) || 0)),
+    totalAnswered
+  )
+
+  return {
+    ...stats,
+    totalTests: Math.max(0, Math.round(Number(profile.tests_completed) || 0)),
+    totalAnswered,
+    correctCount: correctAnswers,
+    xp: Math.max(0, Math.round(Number(profile.xp) || 0)),
+    accuracy:
+      totalAnswered > 0
+        ? `${Math.round((correctAnswers / totalAnswered) * 100)}%`
+        : stats.accuracy,
   }
 }
 
@@ -259,17 +284,17 @@ export async function recordQuizResult({
 }
 
 export function syncGuestStatsToProfile() {
-  if (!isSupabaseEnabled) return Promise.resolve(null)
+  if (!isSupabaseEnabled) return Promise.resolve({ ok: true, synced: false })
 
   const session = getSession()
   const userId = session?.id
-  if (!userId) return Promise.resolve(null)
+  if (!userId) return Promise.resolve({ ok: true, synced: false })
 
   const inFlight = guestSyncPromises.get(userId)
   if (inFlight) return inFlight
 
   const stats = pendingGuestStats(userId)
-  if (!stats) return Promise.resolve(null)
+  if (!stats) return Promise.resolve({ ok: true, synced: false })
 
   const total = Math.max(stats.total, stats.correct, stats.tests, 1)
   const correct = Math.min(Math.max(stats.correct, 0), total)
@@ -284,7 +309,7 @@ export function syncGuestStatsToProfile() {
     .then(({ data, error }) => {
       if (error) {
         console.warn('Mehmon XP hisobga olinmadi:', error.message)
-        return null
+        return { ok: false, synced: false }
       }
 
       const synced = new Set(readSyncedGuestIds(userId))
@@ -292,11 +317,11 @@ export function syncGuestStatsToProfile() {
       writeSyncedGuestIds(userId, [...synced])
 
       applyRpcResult(userId, data)
-      return data
+      return { ok: true, synced: true }
     })
     .catch((error) => {
       console.warn('Mehmon XP hisobga olinmadi:', error?.message || error)
-      return null
+      return { ok: false, synced: false }
     })
     .finally(() => {
       guestSyncPromises.delete(userId)
@@ -304,4 +329,21 @@ export function syncGuestStatsToProfile() {
 
   guestSyncPromises.set(userId, promise)
   return promise
+}
+
+export async function mergeGuestDataForSession(email) {
+  const result = await syncGuestStatsToProfile().catch(() => ({ ok: false }))
+
+  const session = getSession()
+  const currentEmail = String(session?.email || '').toLowerCase()
+  const expectedEmail = String(email || '').toLowerCase()
+  if (!currentEmail || (expectedEmail && currentEmail !== expectedEmail)) return false
+
+  mergeGuestFavorites(email)
+  mergeGuestProgress(email)
+
+  if (!result?.ok) return false
+
+  await mergeGuestHistory(email)
+  return true
 }

@@ -38,6 +38,7 @@ function mapSupabaseSession(session) {
   if (!user?.email) return null
 
   const metadata = user.user_metadata || {}
+  const previous = sessionCache
 
   return {
     id: user.id,
@@ -50,7 +51,10 @@ function mapSupabaseSession(session) {
     avatarUrl: metadata.avatar_url || metadata.picture || '',
     createdAt: user.created_at,
     created_at: user.created_at,
-    loggedInAt: new Date().toISOString(),
+    loggedInAt:
+      previous?.id === user.id && previous?.loggedInAt
+        ? previous.loggedInAt
+        : new Date().toISOString(),
     remember: true,
   }
 }

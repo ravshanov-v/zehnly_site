@@ -6,15 +6,18 @@ import TiltBoard from '../../Components/TiltBoard.jsx'
 import { ArrowRight, ArrowUpRight, CheckMark, Spark } from '../../Components/Marks.jsx'
 import { useSession } from '../../hooks/useSession.js'
 import { useQuizHistory } from '../../hooks/useQuizHistory.js'
+import { useProfile } from '../../hooks/useProfile.js'
+import { mergeStatsWithProfile } from '../../utils/profileStore.js'
 import { useLanguage } from '../../context/useLanguage.js'
 import { studyCenters } from '../../data/studyCenters.js'
 import { categoryGroups, categoryMeta, totalQuestions } from '../Zakovat/Categories/meta.js'
+import { formatQuestionTotal } from '../../utils/questionCount.js'
 
-const formattedTotalQuestions = totalQuestions.toLocaleString('ru-RU')
+const formattedTotalQuestions = formatQuestionTotal(totalQuestions)
 
 const metrics = [
   { value: categoryMeta.length, suffix: '', labelKey: 'home.metrics.subjects' },
-  { value: totalQuestions, suffix: '', labelKey: 'home.metrics.questions' },
+  { value: formatQuestionTotal(totalQuestions), suffix: '', labelKey: 'home.metrics.questions' },
   { value: 30, suffix: 's', labelKey: 'home.metrics.timer' },
   { value: categoryGroups.length, suffix: '', labelKey: 'home.metrics.directions' },
 ]
@@ -115,6 +118,8 @@ export default function BoshSahifa() {
   const { t } = useLanguage()
   const session = useSession()
   const { records, stats } = useQuizHistory()
+  const { profile } = useProfile()
+  const displayStats = session ? mergeStatsWithProfile(stats, profile) : stats
   const weekdayLabels = t('home.weekdays')
   const weeklyActivity = buildWeeklyActivity(
     Array.isArray(records) ? records : [],
@@ -126,7 +131,7 @@ export default function BoshSahifa() {
   const displayName = session?.name || session?.email?.split('@')[0] || t('home.features.profile.guestName')
   const displayEmail = session?.email || t('home.features.profile.noAccount')
   const firstLetter = displayName.charAt(0).toUpperCase()
-  const hasHistory = stats.totalAnswered > 0
+  const hasHistory = displayStats.totalAnswered > 0
   const hasCenters = studyCenters.length > 0
 
   return (
@@ -227,7 +232,9 @@ export default function BoshSahifa() {
             {metrics.map((metric) => (
               <div key={metric.labelKey} className="bg-raised px-5 py-6 sm:px-6">
                 <span className="font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-                  {metric.value.toLocaleString('ru-RU')}
+                  {typeof metric.value === 'number'
+                    ? metric.value.toLocaleString('ru-RU')
+                    : metric.value}
                   {metric.suffix}
                 </span>
                 <p className="mt-1.5 font-mono text-[9px] uppercase tracking-[0.16em] text-muted">
@@ -359,11 +366,11 @@ export default function BoshSahifa() {
                     {t('home.features.analytics.averageAccuracy')}
                   </span>
                   <p className="mt-1 font-display text-xl font-semibold text-ink">
-                    {hasHistory ? stats.accuracy : '—'}
+                    {hasHistory ? displayStats.accuracy : '—'}
                   </p>
                 </div>
                 <span className="rounded-md border border-hairline px-2 py-1 font-mono text-[9px] text-muted">
-                  {t('home.features.analytics.sessions', { count: stats.totalTests })}
+                  {t('home.features.analytics.sessions', { count: displayStats.totalTests })}
                 </span>
               </div>
             </BentoCard>
@@ -482,12 +489,12 @@ export default function BoshSahifa() {
 
                 <div className="mt-4 grid grid-cols-3 divide-x divide-hairline border-t border-hairline pt-4">
                   {[
-                    { value: stats.totalTests, label: t('home.features.profile.sessions') },
+                    { value: displayStats.totalTests, label: t('home.features.profile.sessions') },
                     {
-                      value: hasHistory ? stats.accuracy : '—',
+                      value: hasHistory ? displayStats.accuracy : '—',
                       label: t('home.features.profile.accuracy'),
                     },
-                    { value: stats.xp.toLocaleString('ru-RU'), label: 'XP' },
+                    { value: displayStats.xp.toLocaleString('ru-RU'), label: 'XP' },
                   ].map((item) => (
                     <div key={item.label} className="px-2 first:pl-0 last:pr-0">
                       <p className="font-display text-lg font-semibold text-ink">{item.value}</p>

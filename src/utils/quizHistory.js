@@ -170,13 +170,14 @@ async function flushPending(userId) {
 
       if (error) remaining.push(item)
     } else if (item.type === 'update') {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('quiz_history')
         .update(toRowPatch(item.patch))
         .eq('id', item.id)
         .eq('user_id', userId)
+        .select('id')
 
-      if (error) remaining.push(item)
+      if (error || !data || data.length === 0) remaining.push(item)
     }
   }
 
@@ -332,14 +333,15 @@ export function updateHistoryRecord(recordId, patch) {
     emit()
 
     const persist = async () => {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('quiz_history')
         .update(toRowPatch(patch))
         .eq('id', recordId)
         .eq('user_id', userId)
+        .select('id')
 
-      if (error) {
-        console.warn('quiz_history yangilanmadi:', error.message)
+      if (error || !data || data.length === 0) {
+        if (error) console.warn('quiz_history yangilanmadi:', error.message)
         enqueuePending(userId, { type: 'update', id: recordId, patch })
       }
     }

@@ -529,7 +529,7 @@ export default {
       'Tap a subject card to enter the arena with a random question from that direction.',
     subjectGroupCount: '{count} subjects',
     completedCount: '{count} questions · completed',
-    progressCount: '{cursor} / {total} questions',
+    progressPercent: '{percent}% completed',
     questionCount: '{count} questions',
     personalRecord: 'Personal record',
     accuracy: 'accuracy',
@@ -546,7 +546,7 @@ export default {
     setOf: 'set',
     finish: 'Finish',
     correct: 'Correct',
-    correctBanner: 'Correct! +{xp} XP added to your account.',
+    correctBanner: 'Correct! +{xp} XP',
     timeoutBanner: 'Time is up.',
     wrongBanner: 'Unfortunately, the answer is wrong.',
     correctAnswer: 'Correct answer:',
@@ -566,7 +566,7 @@ export default {
     summaryBadge: '{title} · Completed',
     summaryTitle: 'Session complete.',
     totalAnswered: 'Total questions answered — {count}',
-    progressLabel: 'Progress — {cursor} / {total}',
+    progressLabel: 'Progress — {percent}%',
     wrong: 'Incorrect',
     earnedXp: 'XP earned',
     next20: 'Next 20 questions',
@@ -665,6 +665,7 @@ export default {
   common: {
     loading: 'Loading…',
     skipToContent: 'Skip to main content',
+    close: 'Close',
   },
   meta: {
     home: {

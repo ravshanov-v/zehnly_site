@@ -550,7 +550,7 @@ export default {
       'Tippen Sie auf eine Fachkarte und betreten Sie die Arena mit einer zufälligen Frage aus dieser Richtung.',
     subjectGroupCount: '{count} Fächer',
     completedCount: '{count} Fragen · abgeschlossen',
-    progressCount: '{cursor} / {total} Fragen',
+    progressPercent: '{percent}% abgeschlossen',
     questionCount: '{count} Fragen',
     personalRecord: 'Persönlicher Rekord',
     accuracy: 'Genauigkeit',
@@ -567,7 +567,7 @@ export default {
     setOf: 'Satz',
     finish: 'Beenden',
     correct: 'Richtig',
-    correctBanner: 'Richtig! +{xp} XP wurden Ihrem Konto gutgeschrieben.',
+    correctBanner: 'Richtig! +{xp} XP',
     timeoutBanner: 'Die Zeit ist abgelaufen.',
     wrongBanner: 'Leider ist die Antwort falsch.',
     correctAnswer: 'Richtige Antwort:',
@@ -587,7 +587,7 @@ export default {
     summaryBadge: '{title} · Abgeschlossen',
     summaryTitle: 'Sitzung abgeschlossen.',
     totalAnswered: 'Insgesamt beantwortete Fragen — {count}',
-    progressLabel: 'Fortschritt — {cursor} / {total}',
+    progressLabel: 'Fortschritt — {percent}%',
     wrong: 'Falsch',
     earnedXp: 'Gesammelte XP',
     next20: 'Nächste 20 Fragen',
@@ -689,6 +689,7 @@ export default {
   common: {
     loading: 'Wird geladen…',
     skipToContent: 'Zum Hauptinhalt springen',
+    close: 'Schließen',
   },
   meta: {
     home: {

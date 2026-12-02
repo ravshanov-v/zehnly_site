@@ -222,11 +222,11 @@ async function loadRemoteProgress(userId, generation = remoteGeneration) {
 
 function syncForSession() {
   const userId = currentUserId()
-  clearSyncTimers()
 
   if (userId) {
     if (remoteUserId === userId) return
 
+    clearSyncTimers()
     remoteUserId = userId
     remoteGeneration += 1
     loadRemoteProgress(userId, remoteGeneration)
@@ -235,6 +235,7 @@ function syncForSession() {
 
   remoteUserId = null
   remoteGeneration += 1
+  clearSyncTimers()
 
   const key = storageKey()
   const raw = readRaw(key)
@@ -244,13 +245,41 @@ function syncForSession() {
   emit()
 }
 
-export async function mergeGuestProgress() {
+export async function mergeGuestProgress(email) {
   const userId = currentUserId()
-  if (!userId) return
-
   const guestKey = `${STORAGE_PREFIX}${GUEST_KEY}`
   const guestState = parse(readRaw(guestKey))
   const categoryIds = Object.keys(guestState)
+
+  if (!isSupabaseEnabled) {
+    if (categoryIds.length === 0) return
+
+    const targetEmail = email || getSession()?.email
+    if (!targetEmail) return
+
+    const userKey = `${STORAGE_PREFIX}${targetEmail}`
+    const userState = parse(readRaw(userKey))
+    const merged = { ...userState }
+
+    for (const categoryId of categoryIds) {
+      const guestItem = guestState[categoryId]
+      const userItem = merged[categoryId]
+      const guestTime = new Date(guestItem?.updatedAt || 0).getTime()
+      const userTime = new Date(userItem?.updatedAt || 0).getTime()
+
+      if (!userItem || guestTime > userTime) merged[categoryId] = guestItem
+    }
+
+    write(userKey, merged)
+    removeRaw(guestKey)
+
+    if (storageKey() === userKey) syncCache(userKey, merged)
+
+    emit()
+    return
+  }
+
+  if (!userId) return
   if (categoryIds.length === 0) return
 
   const { data, error } = await supabase
@@ -317,6 +346,7 @@ export function ensureCategoryProgress(
   if (!order || reset) {
     order = shuffle ? shuffleIds(questionIds) : [...questionIds]
     cursor = 0
+    if (reset) cycles = 0
   }
 
   if (!Number.isFinite(cursor) || cursor < 0 || cursor > order.length) cursor = 0

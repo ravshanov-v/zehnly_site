@@ -539,7 +539,7 @@ export default {
       'Нажмите на карточку предмета, чтобы войти на арену со случайным вопросом из этого направления.',
     subjectGroupCount: '{count} предметов',
     completedCount: '{count} вопросов · завершено',
-    progressCount: '{cursor} / {total} вопросов',
+    progressPercent: '{percent}% пройдено',
     questionCount: '{count} вопросов',
     personalRecord: 'Личный рекорд',
     accuracy: 'точность',
@@ -556,7 +556,7 @@ export default {
     setOf: 'набор',
     finish: 'Завершить',
     correct: 'Правильно',
-    correctBanner: 'Правильно! +{xp} XP добавлено на ваш счёт.',
+    correctBanner: 'Правильно! +{xp} XP',
     timeoutBanner: 'Время вышло.',
     wrongBanner: 'К сожалению, ответ неверный.',
     correctAnswer: 'Правильный ответ:',
@@ -576,7 +576,7 @@ export default {
     summaryBadge: '{title} · Завершено',
     summaryTitle: 'Сессия завершена.',
     totalAnswered: 'Всего пройдено вопросов — {count}',
-    progressLabel: 'Прогресс — {cursor} / {total}',
+    progressLabel: 'Прогресс — {percent}%',
     wrong: 'Неправильно',
     earnedXp: 'Набрано XP',
     next20: 'Следующие 20 вопросов',
@@ -674,6 +674,7 @@ export default {
   common: {
     loading: 'Загрузка…',
     skipToContent: 'Перейти к основному содержимому',
+    close: 'Закрыть',
   },
   meta: {
     home: {

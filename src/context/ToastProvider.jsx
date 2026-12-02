@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ToastContext } from './toastContext.js'
+import { useLanguage } from './useLanguage.js'
 
 let nextToastId = 0
 
@@ -61,6 +62,7 @@ function ToastIcon({ variant }) {
 }
 
 function ToastItem({ toast, onDismiss }) {
+  const { t } = useLanguage()
   const variant = VARIANTS[toast.variant] ?? VARIANTS.success
 
   return (
@@ -85,7 +87,7 @@ function ToastItem({ toast, onDismiss }) {
       <button
         type="button"
         onClick={() => onDismiss(toast.id)}
-        aria-label="Bildirishnomani yopish"
+        aria-label={t('common.close')}
         className="-mr-1 -mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-ink/[0.05] hover:text-ink"
       >
         <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" className="h-3.5 w-3.5">

@@ -21,6 +21,7 @@ import {
 } from '../../utils/quizProgress.js'
 import { recordQuizResult } from '../../utils/profileStore.js'
 import { getCategoryTitle } from '../../utils/categoryTitles.js'
+import { formatQuestionCount, formatQuestionTotal } from '../../utils/questionCount.js'
 import { useLanguage } from '../../context/useLanguage.js'
 import { useQuizProgress } from '../../hooks/useQuizProgress.js'
 import { ArrowRight, ArrowUpRight } from '../../Components/Marks.jsx'
@@ -38,7 +39,7 @@ const EMPTY_STATS = {
   totalEarnedXP: 0,
 }
 
-const formattedTotal = totalQuestions.toLocaleString('ru-RU')
+const formattedTotal = formatQuestionTotal(totalQuestions)
 
 function notifySessionResult(title, body) {
   try {
@@ -119,10 +120,56 @@ export default function Zakovat() {
   const resolvedQuestionRef = useRef(false)
   const sessionRecordIdRef = useRef(null)
   const arenaLoadingRef = useRef(false)
+  const flushSessionRef = useRef(() => {})
 
   const historyStats = computeStats(getHistory())
   const progressState = useQuizProgress()
   const isLoading = loadingCategoryId !== null
+
+  const persistSessionResult = (snapshot, { notify = false } = {}) => {
+    if (!snapshot || snapshot.totalAnswered <= 0) return
+
+    const meta = activeCategoryId ? getCategoryMeta(activeCategoryId) : null
+    const record = createHistoryRecord({
+      categoryId: activeCategoryId,
+      categoryTitle: meta?.title || t('arena.mixed'),
+      categoryGroup: meta?.category || 'Arena',
+      totalAnswered: snapshot.totalAnswered,
+      correctCount: snapshot.correctCount,
+      xp: snapshot.totalEarnedXP,
+    })
+
+    if (sessionRecordIdRef.current) {
+      updateHistoryRecord(sessionRecordIdRef.current, {
+        date: record.date,
+        totalAnswered: record.totalAnswered,
+        correctCount: record.correctCount,
+        wrongCount: record.wrongCount,
+        xp: record.xp,
+        accuracy: record.accuracy,
+      })
+    } else {
+      sessionRecordIdRef.current = record.id
+      addHistoryRecord(record)
+      recordQuizResult({
+        xp: record.xp,
+        correctAnswers: record.correctCount,
+        totalAnswered: record.totalAnswered,
+        testsCompleted: 1,
+      }).catch(() => {})
+    }
+
+    if (notify) {
+      notifySessionResult(
+        t('arena.notificationTitle'),
+        t('arena.notificationBody', {
+          correct: snapshot.correctCount,
+          total: snapshot.totalAnswered,
+          xp: snapshot.totalEarnedXP,
+        })
+      )
+    }
+  }
 
   const groupTitles = {
     'maktab-fanlari': t('arena.groupSchool'),
@@ -177,6 +224,19 @@ export default function Zakovat() {
       wrongCount: prev.wrongCount + 1,
     }))
   }, [gameState, isAnswered, timeLeft, currentQuestion, activeCategoryId])
+
+  useEffect(() => {
+    flushSessionRef.current = () => {
+      if (gameState === 'arena') persistSessionResult(stats)
+    }
+  })
+
+  useEffect(
+    () => () => {
+      flushSessionRef.current()
+    },
+    []
+  )
 
   const startArena = async (categoryId = null, { reset = false, shuffle: shouldShuffle = false } = {}) => {
     if (arenaLoadingRef.current || isLoading) return
@@ -272,47 +332,7 @@ export default function Zakovat() {
   }
 
   const finishSession = () => {
-    if (stats.totalAnswered > 0) {
-      const meta = activeCategoryId ? getCategoryMeta(activeCategoryId) : null
-      const record = createHistoryRecord({
-        categoryId: activeCategoryId,
-        categoryTitle: meta?.title || t('arena.mixed'),
-        categoryGroup: meta?.category || 'Arena',
-        totalAnswered: stats.totalAnswered,
-        correctCount: stats.correctCount,
-        xp: stats.totalEarnedXP,
-      })
-
-      if (sessionRecordIdRef.current) {
-        updateHistoryRecord(sessionRecordIdRef.current, {
-          date: record.date,
-          totalAnswered: record.totalAnswered,
-          correctCount: record.correctCount,
-          wrongCount: record.wrongCount,
-          xp: record.xp,
-          accuracy: record.accuracy,
-        })
-      } else {
-        sessionRecordIdRef.current = record.id
-        addHistoryRecord(record)
-        recordQuizResult({
-          xp: record.xp,
-          correctAnswers: record.correctCount,
-          totalAnswered: record.totalAnswered,
-          testsCompleted: 1,
-        }).catch(() => {})
-      }
-
-      notifySessionResult(
-        t('arena.notificationTitle'),
-        t('arena.notificationBody', {
-          correct: stats.correctCount,
-          total: stats.totalAnswered,
-          xp: stats.totalEarnedXP,
-        })
-      )
-    }
-
+    persistSessionResult(stats, { notify: true })
     setGameState('summary')
   }
 
@@ -343,6 +363,7 @@ export default function Zakovat() {
   }
 
   const handleBackToLobby = () => {
+    if (gameState === 'arena') persistSessionResult(stats)
     setGameState('lobby')
     setSessionQuestions([])
     setQuestionIndex(0)
@@ -364,6 +385,10 @@ export default function Zakovat() {
   const activeCount = activeCategoryId
     ? getCategoryMeta(activeCategoryId)?.questionCount ?? sessionTotal
     : sessionQuestions.length
+  const activePercent =
+    activeCategoryId && activeCount > 0
+      ? Math.min(100, Math.round((activeCursor / activeCount) * 100))
+      : 0
   const remainingQuestions = activeCategoryId ? Math.max(activeCount - activeCursor, 0) : 0
   const correctOption = Array.isArray(currentQuestion?.options)
     ? currentQuestion.options.find((option) => option.id === correctOptionId)
@@ -548,15 +573,19 @@ export default function Zakovat() {
                               ? t('arena.loading')
                               : subjectCompleted
                                 ? t('arena.completedCount', {
-                                    count: subject.questionCount.toLocaleString('ru-RU'),
+                                    count: formatQuestionCount(subject.questionCount),
                                   })
                                 : subjectCursor > 0
-                                  ? t('arena.progressCount', {
-                                      cursor: subjectCursor.toLocaleString('ru-RU'),
-                                      total: subject.questionCount.toLocaleString('ru-RU'),
+                                  ? t('arena.progressPercent', {
+                                      percent: Math.min(
+                                        100,
+                                        Math.round(
+                                          (subjectCursor / subject.questionCount) * 100
+                                        )
+                                      ),
                                     })
                                   : t('arena.questionCount', {
-                                      count: subject.questionCount.toLocaleString('ru-RU'),
+                                      count: formatQuestionCount(subject.questionCount),
                                     })}
                           </span>
                           {subject.questionCount > 0 && subjectCursor > 0 && (
@@ -697,7 +726,7 @@ export default function Zakovat() {
                         'ru-RU'
                       )}
                     </strong>{' '}
-                    / {sessionTotal.toLocaleString('ru-RU')}
+                    · {activePercent}%
                     <span className="ml-2 text-muted/70">
                       ({questionIndex + 1}/{sessionQuestions.length} {t('arena.setOf')})
                     </span>
@@ -705,8 +734,10 @@ export default function Zakovat() {
                 ) : (
                   <>
                     {t('arena.questionOf')}{' '}
-                    <strong className="mx-0.5 text-xs text-ink">{questionIndex + 1}</strong> /{' '}
-                    {sessionQuestions.length.toLocaleString('ru-RU')}
+                    <strong className="mx-0.5 text-xs text-ink">{questionIndex + 1}</strong>
+                    <span className="ml-2 text-muted/70">
+                      ({questionIndex + 1}/{sessionQuestions.length} {t('arena.setOf')})
+                    </span>
                   </>
                 )}
               </span>
@@ -921,14 +952,14 @@ export default function Zakovat() {
               <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-muted">
                 {t('arena.cycleBadge', {
                   title: getCategoryTitle(activeCategoryId, activeMeta?.title, t),
-                  count: activeCount.toLocaleString('ru-RU'),
+                  count: formatQuestionCount(activeCount),
                 })}
               </span>
               <h2 className="mt-4 font-display text-[clamp(2.2rem,5vw,3.6rem)] font-semibold leading-[1.02] tracking-[-0.045em] text-ink">
                 {t('arena.cycleTitle')}
               </h2>
               <p className="mx-auto mt-5 max-w-lg text-sm leading-7 text-muted">
-                {t('arena.cycleDesc', { count: activeCount.toLocaleString('ru-RU') })}
+                {t('arena.cycleDesc', { count: formatQuestionCount(activeCount) })}
               </p>
 
               <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
@@ -988,10 +1019,7 @@ export default function Zakovat() {
               </p>
               {activeCategoryId && activeCount > 0 && (
                 <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.16em] text-muted">
-                  {t('arena.progressLabel', {
-                    cursor: Math.min(activeCursor, activeCount).toLocaleString('ru-RU'),
-                    total: activeCount.toLocaleString('ru-RU'),
-                  })}
+                  {t('arena.progressLabel', { percent: activePercent })}
                 </p>
               )}
 
